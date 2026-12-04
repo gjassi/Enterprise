@@ -93,9 +93,24 @@ export const ships = pgTable('ships', {
   condition: real('condition').notNull().default(100),
   status: text('status').notNull().$type<'idle' | 'busy'>().default('idle'),
   location: text('location').notNull(),
-  cargoCommodity: text('cargo_commodity'),
-  cargoQty: integer('cargo_qty').notNull().default(0),
+  /** Mixed cargo from multi-stop hauls: commodity -> units. */
+  cargo: jsonb('cargo').notNull().$type<Record<string, number>>().default({}),
 });
+
+/** Trips waiting for a hauler, run FIFO (by id) once the ship is free. */
+export const haulQueue = pgTable(
+  'haul_queue',
+  {
+    id: serial('id').primaryKey(),
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    shipId: integer('ship_id').notNull().references(() => ships.id, { onDelete: 'cascade' }),
+    /** Outpost handles, visited in order. */
+    stops: jsonb('stops').notNull().$type<string[]>(),
+    station: text('station').notNull(),
+    createdAt: ts('created_at').notNull(),
+  },
+  (t) => [index('haul_queue_ship_idx').on(t.shipId, t.id)],
+);
 
 export const jobs = pgTable(
   'jobs',

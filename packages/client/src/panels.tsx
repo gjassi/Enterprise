@@ -203,7 +203,7 @@ export function Fleet({ c, now, scale, run }: PanelProps) {
                   <td>{s.className}</td>
                   <td className={s.status === 'busy' ? 'em' : 'dim'}>{s.status}</td>
                   <td>{s.location}</td>
-                  <td>{s.cargo ? `${s.cargo.qty} ${s.cargo.commodity}` : s.class === 'hauler' ? `0/${s.capacity}` : '-'}</td>
+                  <td>{s.class !== 'hauler' ? '-' : s.cargo.length ? s.cargo.map((x) => `${x.qty} ${x.commodity}`).join(', ') : `0/${s.capacity}`}</td>
                   <td>{s.condition}%</td>
                   <td>{j ? `${j.summary}, ETA ${eta(j.endAt, now, scale)}` : '-'}</td>
                 </tr>

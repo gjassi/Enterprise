@@ -6,13 +6,14 @@ import {
 } from '@enterprise/shared';
 import { db, type Tx } from '../db/client.js';
 import {
-  companies, companyHistory, deposits, inventory, jobs, loans, outposts, priceEntries,
+  companies, companyHistory, deposits, haulQueue, jobs, loans, outposts, priceEntries,
   ships, stations, surveyReports, systems, worlds,
 } from '../db/schema.js';
 import { book, dailyCosts, financials, getCompany, type Company } from './finance.js';
 import { notify } from './messages.js';
 import { DAY_MS, fmtCr, gm } from './time.js';
-import { depositHandle, legMinutes, locationDistance, scheduleDayEvents, settleOutpost } from './world.js';
+import { depositHandle, scheduleDayEvents } from './world.js';
+import { processHaul } from './hauls.js';
 
 type Job = typeof jobs.$inferSelect;
 
@@ -98,43 +99,7 @@ async function processJob(tx: Tx, c: Company, job: Job) {
     await notify(tx, c.id, 'success', `${p.outpost} is operational`,
       `Construction crews report ${p.outpost} on ${p.deposit} is extracting. Ore accumulates in storage until you dispatch a hauler.`, at);
   } else if (job.type === 'haul') {
-    await processHaul(tx, c, job, p, at);
-  }
-}
-
-async function processHaul(tx: Tx, c: Company, job: Job, p: Record<string, any>, at: Date) {
-  const [ship] = await tx.select().from(ships).where(and(eq(ships.companyId, c.id), eq(ships.handle, job.actor)));
-  if (!ship) return finish(tx, job, { error: 'ship missing' }, 'failed');
-  if (p.phase === 'outbound') {
-    const o = await settleOutpost(tx, p.outpostId, at);
-    const load = Math.min(Math.floor(o.storage), ship.capacity);
-    await tx.update(outposts).set({ storage: o.storage - load }).where(eq(outposts.id, o.id));
-    const [dep] = await tx.select().from(deposits).where(eq(deposits.id, o.depositId));
-    await tx.update(ships).set({ cargoCommodity: dep!.resource, cargoQty: load, location: 'in transit' }).where(eq(ships.id, ship.id));
-    const toStation = await locationDistance(tx, c.id, p.station);
-    const fromOutpost = await locationDistance(tx, c.id, p.outpost);
-    const endAt = new Date(at.getTime() + gm(legMinutes(fromOutpost, toStation)));
-    await tx.update(jobs).set({ endAt, params: { ...p, phase: 'delivery', loaded: load } }).where(eq(jobs.id, job.id));
-    return;
-  }
-  // Delivery leg.
-  const [st] = await tx.select().from(stations).where(eq(stations.id, p.stationId));
-  const qty = ship.cargoQty;
-  if (qty > 0 && ship.cargoCommodity) {
-    await tx
-      .insert(inventory)
-      .values({ companyId: c.id, stationId: st!.id, commodity: ship.cargoCommodity, qty })
-      .onConflictDoUpdate({ target: [inventory.companyId, inventory.stationId, inventory.commodity], set: { qty: sql`${inventory.qty} + ${qty}` } });
-  }
-  await tx.update(ships).set({ status: 'idle', location: st!.handle, cargoCommodity: null, cargoQty: 0 }).where(eq(ships.id, ship.id));
-  await finish(tx, job, { delivered: qty });
-  if (qty > 0) {
-    const name = COMMODITIES[ship.cargoCommodity as Commodity].name;
-    await notify(tx, c.id, 'success', `Delivery: ${qty} ${name} at ${st!.handle}`,
-      `${ship.handle} delivered ${qty} units of ${name} from ${p.outpost}. Cargo is in your hold at ${st!.handle}. Sell with "market sell ${ship.cargoCommodity} all ${st!.handle}".`, at);
-  } else {
-    await notify(tx, c.id, 'warning', `${ship.handle} arrived empty`,
-      `${p.outpost} had no ore ready. ${ship.handle} has completed a scenic tour of the system at company expense.`, at);
+    await processHaul(tx, c, job);
   }
 }
 
@@ -193,6 +158,7 @@ async function bankrupt(tx: Tx, c: Company, at: Date, cause: string) {
   const fin = await financials(tx, c);
   await tx.update(companies).set({ status: 'bankrupt', endedAt: at }).where(eq(companies.id, c.id));
   await tx.update(jobs).set({ status: 'failed', result: { error: 'company dissolved' } }).where(and(eq(jobs.companyId, c.id), eq(jobs.status, 'running')));
+  await tx.delete(haulQueue).where(eq(haulQueue.companyId, c.id));
   await tx.insert(companyHistory).values({
     userId: c.userId, companyName: c.name, foundedAt: c.foundedAt, endedAt: at,
     peakNetWorth: Math.max(c.peakNetWorth, fin.netWorth), cause,
@@ -235,7 +201,7 @@ export async function foundCompany(tx: Tx, userId: number, requestedName: string
       `  1. survey send probe-1 <world>      scan a world (see the Survey panel)`,
       `  2. claim <world>/deposit-<n>       licence a promising deposit`,
       `  3. outpost build <world>/deposit-<n>`,
-      `  4. haul ship-1 outpost-1 station-alpha`,
+      `  4. haul ship-1 outpost-1 station-alpha     (queue haul ... to line up trips)`,
       `  5. market sell <commodity> all station-alpha`,
       `Type "help" any time. Mandatory fun is scheduled for Fridays.`,
     ].join('\n'), now);

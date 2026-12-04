@@ -39,6 +39,7 @@ Open http://localhost:5173, register, and found a company. Migrations run automa
 - Each company's resolve runs under a Postgres advisory lock, and finished jobs are marked done, so running it twice is safe.
 - Outpost extraction is computed lazily from `last_extract_at` in 10-game-minute cycles. Results are exact, because only hauls remove ore.
 - Each company gets its own seeded star system. Restarting after bankruptcy generates a new one.
+- Haul queues: when a hauler delivers, the resolver starts its next queued trip at that same game moment and pays fuel then. A trip that can't start (no funds, outpost not built) is skipped with an inbox notice so the queue never stalls.
 - Commands run in a savepoint: a rule violation rolls back the command but keeps the progress resolved before it.
 
 ## Commands
@@ -50,6 +51,11 @@ survey send probe-1 <WORLD>
 claim <WORLD>/deposit-<n>
 outpost build <WORLD>/deposit-<n>
 haul ship-1 outpost-1 station-alpha
+haul ship-1 outpost-1,outpost-2 station-alpha     # multi-stop: load at each outpost in order
+queue haul ship-1 outpost-1,outpost-2 station-alpha   # starts now if ship-1 is free, else joins its queue (FIFO)
+queue                    # every hauler: current trip, queue length, next up
+queue ship-1             # one ship: current trip plus numbered queue (1 = next)
+queue remove ship-1 2    # drop trip #2;  queue clear ship-1 drops them all
 market sell <commodity> all station-alpha
 finance loan 5000 | finance repay 5000
 fleet buy hauler

@@ -80,7 +80,8 @@ export interface ShipView {
   condition: number;
   status: 'idle' | 'busy';
   location: string;
-  cargo: { commodity: Commodity; qty: number } | null;
+  /** Empty when the hold is empty. Multi-stop hauls can mix commodities. */
+  cargo: { commodity: Commodity; qty: number }[];
 }
 
 export interface JobView {

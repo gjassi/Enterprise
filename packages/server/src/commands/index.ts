@@ -6,11 +6,12 @@ import {
 } from '@enterprise/shared';
 import { db, type Tx } from '../db/client.js';
 import {
-  companies, companyHistory, deposits, inventory, jobs, ledger, loans, messages, outposts,
+  companies, companyHistory, deposits, haulQueue, inventory, jobs, ledger, loans, messages, outposts,
   sales, ships, stations, surveyReports, worlds,
 } from '../db/schema.js';
 import { activeCompany, foundCompany, lockCompany, lockUser, resolveCompany } from '../game/engine.js';
 import { GameError } from '../game/errors.js';
+import { cargoText, findHauler, parseRoute, queuedTrips, routeText, startHaul, startNextQueued, validateRoute, type HaulParams, type Launch, type Route } from '../game/hauls.js';
 import { book, dailyCosts, financials, getCompany, openDebt, spend, type Company } from '../game/finance.js';
 import { DAY_MS, fmtCr, fmtGameDuration, gm, TIME_SCALE } from '../game/time.js';
 import {
@@ -33,6 +34,8 @@ function need(ctx: Ctx): Company {
 }
 
 const eta = (realMs: number) => `${fmtGameDuration(realMs)} game time${TIME_SCALE !== 1 ? ` (~${Math.max(1, Math.round(realMs / 1000))}s real)` : ''}`;
+const dispatched = (ship: string, route: Route, l: Launch) =>
+  `${ship} dispatched: ${routeText(route)}. Fuel ${fmtCr(l.cost)}. Delivery in ~${eta(gm(l.minutes))}.`;
 const table = (rows: string[][]) => {
   const widths = rows[0]!.map((_, i) => Math.max(...rows.map((r) => (r[i] ?? '').length)));
   return rows.map((r) => r.map((cell, i) => cell.padEnd(widths[i]!)).join('  ').trimEnd());
@@ -157,35 +160,81 @@ const handlers: Record<string, Handler> = {
     ctx.out.push(`Construction of ${o!.handle} begun on ${depositHandle(world.name, deposit.idx)}. Operational in ${eta(endAt.getTime() - ctx.now.getTime())}.`);
   },
 
-  async haul(ctx, [shipHandle, outpostHandle, stationHandle]) {
+  async haul(ctx, args) {
     const c = need(ctx);
-    if (!shipHandle || !outpostHandle || !stationHandle) throw new GameError('usage: haul <ship> <outpost> <station>');
-    const [ship] = await ctx.tx.select().from(ships).where(and(eq(ships.companyId, c.id), eq(ships.handle, shipHandle)));
-    if (!ship || ship.class !== 'hauler') throw new GameError(`"${shipHandle}" is not one of your haulers.`);
-    if (ship.status !== 'idle') throw new GameError(`${ship.handle} is busy.`);
-    const [o] = await ctx.tx.select().from(outposts).where(and(eq(outposts.companyId, c.id), eq(outposts.handle, outpostHandle)));
-    if (!o) throw new GameError(`Unknown outpost "${outpostHandle}".`);
-    if (o.status !== 'active') throw new GameError(`${o.handle} is still under construction.`);
-    const st = await findStation(ctx.tx, c.id, stationHandle);
-    const [dep] = await ctx.tx.select().from(deposits).where(eq(deposits.id, o.depositId));
-    const [accepts] = await ctx.tx.execute<{ n: number }>(sql`select count(*)::int as n from price_entries where station_id = ${st.id} and commodity = ${dep!.resource}`).then((r) => r.rows);
-    if (!accepts?.n) throw new GameError(`${st.handle} does not buy ${dep!.resource}. Pick another station.`);
-    const from = await locationDistance(ctx.tx, c.id, ship.location);
-    const mid = await locationDistance(ctx.tx, c.id, o.handle);
-    const leg1 = ship.location === o.handle ? DURATIONS.loadMinutes : legMinutes(from, mid) + DURATIONS.loadMinutes;
-    const leg2 = legMinutes(mid, st.distance);
-    const cost = Math.round(COSTS.haulBase + COSTS.haulPerAu * (Math.abs(from - mid) + Math.abs(mid - st.distance)));
-    await spend(ctx.tx, c.id, cost, `Fuel: ${ship.handle} ${o.handle} -> ${st.handle}`, ctx.now);
-    const endAt = new Date(ctx.now.getTime() + gm(leg1));
-    await ctx.tx.update(ships).set({ status: 'busy', location: 'in transit' }).where(eq(ships.id, ship.id));
-    await ctx.tx.insert(jobs).values({
-      companyId: c.id, type: 'haul', actor: ship.handle, startAt: ctx.now, endAt, cost, seed: randomInt(1, 2 ** 31 - 1),
-      params: { phase: 'outbound', outpostId: o.id, outpost: o.handle, stationId: st.id, station: st.handle },
-    });
-    ctx.out.push(
-      `${ship.handle} dispatched: ${o.handle} -> ${st.handle}. Fuel ${fmtCr(cost)}.`,
-      `  Loading at ${o.handle} in ${eta(gm(leg1))}, delivery ~${eta(gm(leg1 + leg2))}.`,
-    );
+    const { ship: handle, route } = parseRoute(args);
+    const ship = await findHauler(ctx.tx, c.id, handle);
+    if (ship.status !== 'idle') throw new GameError(`${ship.handle} is busy. Use "queue haul ${args.join(' ')}" to run it next.`);
+    const launch = await startHaul(ctx.tx, c.id, ship, route, ctx.now);
+    ctx.out.push(dispatched(ship.handle, route, launch));
+  },
+
+  async queue(ctx, [sub, ...args]) {
+    const c = need(ctx);
+    if (sub === 'haul') {
+      const { ship: handle, route } = parseRoute(args);
+      const ship = await findHauler(ctx.tx, c.id, handle);
+      await validateRoute(ctx.tx, c.id, route);
+      const queued = await queuedTrips(ctx.tx, ship.id);
+      if (ship.status === 'idle' && !queued.length) {
+        const launch = await startHaul(ctx.tx, c.id, ship, route, ctx.now);
+        return void ctx.out.push(`${ship.handle} was free, so the trip starts now.`, dispatched(ship.handle, route, launch));
+      }
+      await ctx.tx.insert(haulQueue).values({ companyId: c.id, shipId: ship.id, stops: route.stops, station: route.station, createdAt: ctx.now });
+      // Defensive: an idle ship with a backlog should never sit still.
+      if (ship.status === 'idle') await startNextQueued(ctx.tx, c.id, ship.id, ctx.now);
+      ctx.out.push(`Queued for ${ship.handle} at position ${queued.length + 1}: ${routeText(route)}. Fuel is paid when the trip starts.`);
+      return;
+    }
+    if (sub === 'remove' || sub === 'rm' || sub === 'clear') {
+      const [handle, nStr] = args;
+      if (!handle) throw new GameError(`usage: queue ${sub === 'clear' ? 'clear <ship>' : 'remove <ship> <n>'}`);
+      const ship = await findHauler(ctx.tx, c.id, handle);
+      const queued = await queuedTrips(ctx.tx, ship.id);
+      if (sub === 'clear') {
+        await ctx.tx.delete(haulQueue).where(eq(haulQueue.shipId, ship.id));
+        return void ctx.out.push(`Cleared ${queued.length} queued trip(s) for ${ship.handle}. The current trip, if any, continues.`);
+      }
+      const n = Number(nStr);
+      const item = Number.isInteger(n) ? queued[n - 1] : undefined;
+      if (!item) throw new GameError(queued.length ? `${ship.handle} has trips 1-${queued.length} queued.` : `${ship.handle} has nothing queued.`);
+      await ctx.tx.delete(haulQueue).where(eq(haulQueue.id, item.id));
+      ctx.out.push(`Removed #${n} from ${ship.handle}'s queue: ${routeText(item)}.`);
+      return;
+    }
+    if (sub && sub !== 'list') {
+      // "queue ship-1": one ship's queue in detail.
+      const ship = await findHauler(ctx.tx, c.id, sub);
+      const [job] = await ctx.tx.select().from(jobs).where(and(eq(jobs.companyId, c.id), eq(jobs.actor, ship.handle), eq(jobs.status, 'running')));
+      const queued = await queuedTrips(ctx.tx, ship.id);
+      ctx.out.push(`${ship.handle}  ${SHIP_CLASSES.hauler.name}, ${ship.capacity} units  cargo: ${cargoText(ship.cargo)}`);
+      if (job) {
+        const p = job.params as unknown as HaulParams;
+        const where = p.phase === 'delivery' ? `delivering to ${p.station}` : `heading to ${p.stops[p.stopIndex]!.outpost} (stop ${p.stopIndex + 1}/${p.stops.length})`;
+        ctx.out.push(`  now  ${p.stops.map((s) => s.outpost).join(' -> ')} -> ${p.station}   ${where}, next arrival ${eta(job.endAt.getTime() - ctx.now.getTime())}`);
+      } else {
+        ctx.out.push(`  now  idle at ${ship.location}`);
+      }
+      if (!queued.length) ctx.out.push('  (queue empty)');
+      queued.forEach((q, i) => ctx.out.push(`  ${String(i + 1).padStart(3)}  ${routeText(q)}`));
+      if (queued.length) ctx.out.push(`Remove with "queue remove ${ship.handle} <n>".`);
+      return;
+    }
+    // "queue": overview of every hauler.
+    const haulers = await ctx.tx.select().from(ships).where(and(eq(ships.companyId, c.id), eq(ships.class, 'hauler'))).orderBy(asc(ships.id));
+    const rows: string[][] = [['SHIP', 'STATUS', 'CURRENT TRIP', 'QUEUED', 'NEXT UP']];
+    for (const s of haulers) {
+      const [job] = await ctx.tx.select().from(jobs).where(and(eq(jobs.companyId, c.id), eq(jobs.actor, s.handle), eq(jobs.status, 'running')));
+      const queued = await queuedTrips(ctx.tx, s.id);
+      const p = job?.params as unknown as HaulParams | undefined;
+      rows.push([
+        s.handle, s.status,
+        p?.stops ? `${p.stops.map((x) => x.outpost).join(',')} -> ${p.station}` : '-',
+        String(queued.length),
+        queued[0] ? routeText(queued[0]) : '-',
+      ]);
+    }
+    ctx.out.push(...table(rows), 'Details: queue <ship>');
   },
 
   async fleet(ctx, [sub, cls]) {
@@ -203,7 +252,7 @@ const handlers: Record<string, Handler> = {
     const rows = await ctx.tx.select().from(ships).where(eq(ships.companyId, c.id)).orderBy(asc(ships.id));
     ctx.out.push(...table([
       ['SHIP', 'CLASS', 'STATUS', 'LOCATION', 'CARGO'],
-      ...rows.map((s) => [s.handle, s.class, s.status, s.location, s.cargoQty ? `${s.cargoQty} ${s.cargoCommodity}` : '-']),
+      ...rows.map((s) => [s.handle, s.class, s.status, s.location, Object.keys(s.cargo).length ? cargoText(s.cargo) : '-']),
     ]));
   },
 

@@ -6,6 +6,7 @@ import {
   ships, stations, surveyReports, users, worlds,
 } from '../db/schema.js';
 import { dailyCosts, financials, type Company } from './finance.js';
+import type { HaulParams } from './hauls.js';
 import { DAY_MS, TIME_SCALE, gm } from './time.js';
 import { currentPrice, depositHandle, getSystem, projectStorage, soldToday, yieldPerCycle } from './world.js';
 
@@ -118,7 +119,7 @@ async function companyView(tx: Tx, c: Company, now: Date): Promise<CompanyView> 
     ships: shipRows.map((s) => ({
       handle: s.handle, class: s.class, className: SHIP_CLASSES[s.class].name, capacity: s.capacity, condition: s.condition,
       status: s.status, location: s.location,
-      cargo: s.cargoQty > 0 && s.cargoCommodity ? { commodity: s.cargoCommodity as Commodity, qty: s.cargoQty } : null,
+      cargo: Object.entries(s.cargo).filter(([, q]) => q > 0).map(([commodity, qty]) => ({ commodity: commodity as Commodity, qty })),
     })),
     jobs: jobRows.map((j) => ({ id: j.id, type: j.type, actor: j.actor, summary: jobSummary(j), startAt: j.startAt.getTime(), endAt: j.endAt.getTime() })),
     loans: loanRows.map((l) => ({ id: l.id, principal: l.principal, dailyRate: l.dailyRate })),
@@ -134,7 +135,10 @@ function jobSummary(j: typeof jobs.$inferSelect): string {
   if (j.type === 'survey') return `Scanning ${p.world}`;
   if (j.type === 'build') return `Building ${p.outpost} on ${p.deposit}`;
   if (j.type === 'haul') {
-    return p.phase === 'outbound' ? `En route to ${p.outpost}, then ${p.station}` : `Delivering ${p.loaded} units to ${p.station}`;
+    const h = j.params as unknown as HaulParams;
+    if (!Array.isArray(h.stops)) return `Hauling to ${p.station}`;
+    const stops = h.stops.map((x) => x.outpost).join(',');
+    return h.phase === 'delivery' ? `Delivering to ${h.station} (from ${stops})` : `To ${h.stops[h.stopIndex]!.outpost} (stop ${h.stopIndex + 1}/${h.stops.length}), then ${h.station}`;
   }
   return j.type;
 }

@@ -10,6 +10,7 @@ type Panel = (typeof PANELS)[number];
 const APPS: Record<string, Panel> = { starmap: 'survey', 'fleet-monitor': 'fleet', 'market-ticker': 'market', ledger: 'finance' };
 const SUBCOMMANDS: Record<string, string[]> = {
   survey: ['send', 'list'], outpost: ['build', 'list'], fleet: ['list', 'buy', 'hauler', 'probe'], market: ['sell', 'all'],
+  queue: ['haul', 'remove', 'clear'],
   finance: ['loan', 'repay'], messages: ['read'], company: ['found'], run: Object.keys(APPS), open: [...PANELS],
 };
 
@@ -98,7 +99,10 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
 
   const complete = useCallback((line: string) => {
     const parts = line.split(' ');
-    const last = parts[parts.length - 1] ?? '';
+    const token = parts[parts.length - 1] ?? '';
+    const comma = token.lastIndexOf(',');
+    const head = comma >= 0 ? token.slice(0, comma + 1) : '';
+    const last = token.slice(comma + 1);
     const pool = parts.length === 1
       ? [...COMMANDS, ...CLIENT_COMMANDS].map((c) => c.name)
       : [...(SUBCOMMANDS[parts[0]!] ?? []), ...(['help'].includes(parts[0]!) ? COMMANDS.map((c) => c.name) : handles)];
@@ -107,8 +111,10 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
     let prefix = options[0]!;
     for (const o of options) while (!o.toLowerCase().startsWith(prefix.toLowerCase())) prefix = prefix.slice(0, -1);
     const done = options.length === 1;
-    parts[parts.length - 1] = done ? options[0]! : prefix.length >= last.length ? prefix : last;
-    return { line: parts.join(' ') + (done ? ' ' : ''), options };
+    parts[parts.length - 1] = head + (done ? options[0]! : prefix.length >= last.length ? prefix : last);
+    // After an outpost, leave room to type a comma for another stop.
+    const space = done && !options[0]!.startsWith('outpost-');
+    return { line: parts.join(' ') + (space ? ' ' : ''), options };
   }, [handles]);
 
   async function logout() {
