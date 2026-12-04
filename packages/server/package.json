@@ -1,0 +1,22 @@
+{
+  "name": "@enterprise/server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:api": "tsx watch --env-file=../../.env src/api.ts",
+    "dev:worker": "tsx watch --env-file=../../.env src/worker.ts",
+    "db:generate": "drizzle-kit generate",
+    "test": "tsx --env-file=../../.env --test src/*.test.ts"
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@node-rs/argon2": "^2.2.2",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11"
+  }
+}

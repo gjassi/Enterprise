@@ -1,0 +1,25 @@
+{
+  "name": "enterprise",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/client"
+  ],
+  "scripts": {
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:reset": "docker compose down -v && docker compose up -d --wait",
+    "db:generate": "npm run db:generate -w @enterprise/server",
+    "dev": "concurrently -k -n api,worker,web -c green,yellow,cyan \"npm run dev:api -w @enterprise/server\" \"npm run dev:worker -w @enterprise/server\" \"npm run dev -w @enterprise/client\"",
+    "typecheck": "tsc -p packages/shared && tsc -p packages/server && tsc -p packages/client",
+    "test": "npm test -w @enterprise/shared && npm test -w @enterprise/server"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "concurrently": "^10.1.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

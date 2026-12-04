@@ -1,0 +1,214 @@
+import { pgTable, serial, integer, text, timestamp, real, boolean, jsonb, index, primaryKey } from 'drizzle-orm/pg-core';
+
+const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+export const users = pgTable('users', {
+  id: serial('id').primaryKey(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  createdAt: ts('created_at').notNull().defaultNow(),
+});
+
+export const sessions = pgTable('sessions', {
+  token: text('token').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: ts('expires_at').notNull(),
+});
+
+export const companies = pgTable(
+  'companies',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    seed: integer('seed').notNull(),
+    credits: integer('credits').notNull(),
+    rating: text('rating').notNull().$type<'A' | 'B' | 'C' | 'D'>(),
+    status: text('status').notNull().$type<'active' | 'bankrupt'>().default('active'),
+    foundedAt: ts('founded_at').notNull(),
+    lastBilledAt: ts('last_billed_at').notNull(),
+    insolventSince: ts('insolvent_since'),
+    endedAt: ts('ended_at'),
+    peakNetWorth: integer('peak_net_worth').notNull().default(0),
+    shipCounter: integer('ship_counter').notNull().default(0),
+    outpostCounter: integer('outpost_counter').notNull().default(0),
+  },
+  (t) => [index('companies_user_idx').on(t.userId, t.status)],
+);
+
+export const systems = pgTable('systems', {
+  id: serial('id').primaryKey(),
+  companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  seed: integer('seed').notNull(),
+  name: text('name').notNull(),
+});
+
+export const worlds = pgTable('worlds', {
+  id: serial('id').primaryKey(),
+  systemId: integer('system_id').notNull().references(() => systems.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  type: text('type').notNull(),
+  distance: real('distance').notNull(),
+  hazard: integer('hazard').notNull(),
+});
+
+export const deposits = pgTable('deposits', {
+  id: serial('id').primaryKey(),
+  worldId: integer('world_id').notNull().references(() => worlds.id, { onDelete: 'cascade' }),
+  idx: integer('idx').notNull(),
+  resource: text('resource').notNull(),
+  /** Hidden from the client. Surveys only reveal estimates. */
+  trueRichness: real('true_richness').notNull(),
+  claimedBy: integer('claimed_by').references(() => companies.id, { onDelete: 'set null' }),
+});
+
+export const surveyReports = pgTable('survey_reports', {
+  id: serial('id').primaryKey(),
+  companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  worldId: integer('world_id').notNull().references(() => worlds.id, { onDelete: 'cascade' }),
+  estimates: jsonb('estimates').notNull().$type<{ depositId: number; idx: number; resource: string; estimate: number }[]>(),
+  margin: real('margin').notNull(),
+  createdAt: ts('created_at').notNull(),
+});
+
+export const outposts = pgTable('outposts', {
+  id: serial('id').primaryKey(),
+  companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  depositId: integer('deposit_id').notNull().references(() => deposits.id, { onDelete: 'cascade' }),
+  handle: text('handle').notNull(),
+  status: text('status').notNull().$type<'building' | 'active'>(),
+  level: integer('level').notNull().default(1),
+  condition: real('condition').notNull().default(100),
+  storage: real('storage').notNull().default(0),
+  capacity: integer('capacity').notNull(),
+  lastExtractAt: ts('last_extract_at'),
+});
+
+export const ships = pgTable('ships', {
+  id: serial('id').primaryKey(),
+  companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  handle: text('handle').notNull(),
+  class: text('class').notNull().$type<'hauler' | 'probe'>(),
+  capacity: integer('capacity').notNull(),
+  condition: real('condition').notNull().default(100),
+  status: text('status').notNull().$type<'idle' | 'busy'>().default('idle'),
+  location: text('location').notNull(),
+  cargoCommodity: text('cargo_commodity'),
+  cargoQty: integer('cargo_qty').notNull().default(0),
+});
+
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: serial('id').primaryKey(),
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    type: text('type').notNull().$type<'survey' | 'build' | 'haul'>(),
+    actor: text('actor').notNull(),
+    startAt: ts('start_at').notNull(),
+    endAt: ts('end_at').notNull(),
+    cost: integer('cost').notNull().default(0),
+    params: jsonb('params').notNull().$type<Record<string, unknown>>(),
+    status: text('status').notNull().$type<'running' | 'done' | 'failed'>().default('running'),
+    seed: integer('seed').notNull(),
+    result: jsonb('result'),
+  },
+  (t) => [index('jobs_due_idx').on(t.status, t.endAt)],
+);
+
+export const stations = pgTable('stations', {
+  id: serial('id').primaryKey(),
+  systemId: integer('system_id').notNull().references(() => systems.id, { onDelete: 'cascade' }),
+  handle: text('handle').notNull(),
+  name: text('name').notNull(),
+  distance: real('distance').notNull(),
+});
+
+export const priceEntries = pgTable(
+  'price_entries',
+  {
+    stationId: integer('station_id').notNull().references(() => stations.id, { onDelete: 'cascade' }),
+    commodity: text('commodity').notNull(),
+    basePrice: integer('base_price').notNull(),
+    dailyCap: integer('daily_cap').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.stationId, t.commodity] })],
+);
+
+export const priceEvents = pgTable('price_events', {
+  id: serial('id').primaryKey(),
+  stationId: integer('station_id').notNull().references(() => stations.id, { onDelete: 'cascade' }),
+  commodity: text('commodity').notNull(),
+  multiplier: real('multiplier').notNull(),
+  title: text('title').notNull(),
+  startAt: ts('start_at').notNull(),
+  endAt: ts('end_at').notNull(),
+});
+
+export const inventory = pgTable(
+  'inventory',
+  {
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    stationId: integer('station_id').notNull().references(() => stations.id, { onDelete: 'cascade' }),
+    commodity: text('commodity').notNull(),
+    qty: integer('qty').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.stationId, t.commodity] })],
+);
+
+export const sales = pgTable(
+  'sales',
+  {
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    stationId: integer('station_id').notNull().references(() => stations.id, { onDelete: 'cascade' }),
+    commodity: text('commodity').notNull(),
+    dayIndex: integer('day_index').notNull(),
+    qty: integer('qty').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.companyId, t.stationId, t.commodity, t.dayIndex] })],
+);
+
+export const ledger = pgTable(
+  'ledger',
+  {
+    id: serial('id').primaryKey(),
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    amount: integer('amount').notNull(),
+    reason: text('reason').notNull(),
+    at: ts('at').notNull(),
+  },
+  (t) => [index('ledger_company_idx').on(t.companyId, t.at)],
+);
+
+export const loans = pgTable('loans', {
+  id: serial('id').primaryKey(),
+  companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+  principal: integer('principal').notNull(),
+  dailyRate: real('daily_rate').notNull(),
+  status: text('status').notNull().$type<'open' | 'repaid'>().default('open'),
+  takenAt: ts('taken_at').notNull(),
+});
+
+export const messages = pgTable(
+  'messages',
+  {
+    id: serial('id').primaryKey(),
+    companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().$type<'info' | 'success' | 'warning' | 'danger' | 'memo'>(),
+    subject: text('subject').notNull(),
+    body: text('body').notNull(),
+    read: boolean('read').notNull().default(false),
+    at: ts('at').notNull(),
+  },
+  (t) => [index('messages_company_idx').on(t.companyId, t.at)],
+);
+
+export const companyHistory = pgTable('company_history', {
+  id: serial('id').primaryKey(),
+  userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  companyName: text('company_name').notNull(),
+  foundedAt: ts('founded_at').notNull(),
+  endedAt: ts('ended_at').notNull(),
+  peakNetWorth: integer('peak_net_worth').notNull(),
+  cause: text('cause').notNull(),
+});
+

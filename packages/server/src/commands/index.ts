@@ -1,0 +1,364 @@
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { randomInt } from 'node:crypto';
+import {
+  COMMANDS, COMMODITIES, COSTS, DURATIONS, RATINGS, SHIP_CLASSES, tokenize,
+  type Commodity, type CommandResult, type ShipClass,
+} from '@enterprise/shared';
+import { db, type Tx } from '../db/client.js';
+import {
+  companies, companyHistory, deposits, inventory, jobs, ledger, loans, messages, outposts,
+  sales, ships, stations, surveyReports, worlds,
+} from '../db/schema.js';
+import { activeCompany, foundCompany, lockCompany, lockUser, resolveCompany } from '../game/engine.js';
+import { GameError } from '../game/errors.js';
+import { book, dailyCosts, financials, getCompany, openDebt, spend, type Company } from '../game/finance.js';
+import { DAY_MS, fmtCr, fmtGameDuration, gm, TIME_SCALE } from '../game/time.js';
+import {
+  currentPrice, dayIndex, depositHandle, findDeposit, findStation, findWorld, getSystem,
+  legMinutes, locationDistance, projectStorage, soldToday,
+} from '../game/world.js';
+
+interface Ctx {
+  tx: Tx;
+  userId: number;
+  company: Company | null;
+  now: Date;
+  out: string[];
+}
+type Handler = (ctx: Ctx, args: string[]) => Promise<void>;
+
+function need(ctx: Ctx): Company {
+  if (!ctx.company) throw new GameError('You have no active company. Type "company found [name]" to start one.');
+  return ctx.company;
+}
+
+const eta = (realMs: number) => `${fmtGameDuration(realMs)} game time${TIME_SCALE !== 1 ? ` (~${Math.max(1, Math.round(realMs / 1000))}s real)` : ''}`;
+const table = (rows: string[][]) => {
+  const widths = rows[0]!.map((_, i) => Math.max(...rows.map((r) => (r[i] ?? '').length)));
+  return rows.map((r) => r.map((cell, i) => cell.padEnd(widths[i]!)).join('  ').trimEnd());
+};
+
+const handlers: Record<string, Handler> = {
+  async help(ctx, [cmd]) {
+    if (cmd) {
+      const spec = COMMANDS.find((c) => c.name === cmd);
+      if (!spec) throw new GameError(`No such command "${cmd}".`);
+      ctx.out.push(`usage: ${spec.usage}`, spec.summary);
+      return;
+    }
+    ctx.out.push('Available commands:', ...table(COMMANDS.map((c) => [`  ${c.usage}`, c.summary])));
+    ctx.out.push('Client: clear, open <panel>, run <app>. Up/Down for history, Tab to complete.');
+  },
+
+  async ping(ctx) {
+    ctx.out.push('pong. The command layer thanks you for your continued engagement.');
+  },
+
+  async status(ctx) {
+    const c = need(ctx);
+    const fin = await financials(ctx.tx, c);
+    const running = await ctx.tx.select().from(jobs).where(and(eq(jobs.companyId, c.id), eq(jobs.status, 'running')));
+    ctx.out.push(
+      `${c.name}`,
+      `  Credits     ${fmtCr(c.credits)}`,
+      `  Debt        ${fmtCr(fin.debt)}`,
+      `  Net worth   ${fmtCr(fin.netWorth)}`,
+      `  Rating      ${c.rating}  (credit limit ${fmtCr(RATINGS[c.rating].creditLimit)})`,
+      `  Jobs        ${running.length} running`,
+    );
+    if (c.insolventSince) ctx.out.push(`  !! OVERDRAWN since ${c.insolventSince.toISOString()}. Restore balance or face liquidation.`);
+  },
+
+  async company(ctx, [sub, ...rest]) {
+    if (sub !== 'found') throw new GameError('usage: company found [name]');
+    if (ctx.company) throw new GameError(`You already run ${ctx.company.name}. One company at a time, per Regulation 7(b).`);
+    const c = await foundCompany(ctx.tx, ctx.userId, rest.join(' '), ctx.now);
+    ctx.company = c;
+    ctx.out.push(`${c.name} is incorporated. Check your messages for your welcome memo.`);
+  },
+
+  async survey(ctx, [sub, probeHandle, worldName]) {
+    const c = need(ctx);
+    if (!sub || sub === 'list') {
+      const reports = await ctx.tx
+        .select({ r: surveyReports, world: worlds.name, hazard: worlds.hazard })
+        .from(surveyReports)
+        .innerJoin(worlds, eq(surveyReports.worldId, worlds.id))
+        .where(eq(surveyReports.companyId, c.id))
+        .orderBy(desc(surveyReports.createdAt));
+      if (!reports.length) return void ctx.out.push('No scan reports yet. usage: survey send <probe> <world>');
+      for (const { r, world, hazard } of reports) {
+        ctx.out.push(`${world} (hazard ${hazard}/5, ±${Math.round(r.margin * 100)}%)`);
+        for (const e of r.estimates) ctx.out.push(`  ${depositHandle(world, e.idx)}  ${e.resource.padEnd(9)} ~${e.estimate.toFixed(2)}`);
+      }
+      return;
+    }
+    if (sub !== 'send' || !probeHandle || !worldName) throw new GameError('usage: survey send <probe> <world>');
+    const [probe] = await ctx.tx.select().from(ships).where(and(eq(ships.companyId, c.id), eq(ships.handle, probeHandle)));
+    if (!probe || probe.class !== 'probe') throw new GameError(`"${probeHandle}" is not one of your probes.`);
+    if (probe.status !== 'idle') throw new GameError(`${probe.handle} is busy.`);
+    const world = await findWorld(ctx.tx, c.id, worldName);
+    const cost = Math.round(COSTS.surveyBase + COSTS.surveyPerAu * world.distance);
+    await spend(ctx.tx, c.id, cost, `Survey of ${world.name}`, ctx.now);
+    const minutes = Math.min(DURATIONS.surveyMax, DURATIONS.surveyMin + world.distance * 4.5);
+    const endAt = new Date(ctx.now.getTime() + gm(minutes));
+    await ctx.tx.update(ships).set({ status: 'busy', location: world.name }).where(eq(ships.id, probe.id));
+    await ctx.tx.insert(jobs).values({
+      companyId: c.id, type: 'survey', actor: probe.handle, startAt: ctx.now, endAt, cost, seed: randomInt(1, 2 ** 31 - 1),
+      params: { worldId: world.id, world: world.name, margin: SHIP_CLASSES.probe.margin },
+    });
+    ctx.out.push(`${probe.handle} launched to ${world.name} for ${fmtCr(cost)}. Scan report in ${eta(endAt.getTime() - ctx.now.getTime())}.`);
+  },
+
+  async claim(ctx, [handle]) {
+    const c = need(ctx);
+    if (!handle) throw new GameError('usage: claim <world>/deposit-<n>');
+    const { deposit, world } = await findDeposit(ctx.tx, c.id, handle);
+    const [report] = await ctx.tx.select().from(surveyReports).where(and(eq(surveyReports.companyId, c.id), eq(surveyReports.worldId, world.id))).limit(1);
+    if (!report) throw new GameError(`The Licensing Department requires a scan report of ${world.name} before you can claim it.`);
+    if (deposit.claimedBy) throw new GameError(`${depositHandle(world.name, deposit.idx)} is already claimed.`);
+    await spend(ctx.tx, c.id, COSTS.claimFee, `Claim licence ${depositHandle(world.name, deposit.idx)}`, ctx.now);
+    await ctx.tx.update(deposits).set({ claimedBy: c.id }).where(eq(deposits.id, deposit.id));
+    ctx.out.push(`Claim registered: ${depositHandle(world.name, deposit.idx)} (${fmtCr(COSTS.claimFee)}). Next: outpost build ${depositHandle(world.name, deposit.idx)}`);
+  },
+
+  async outpost(ctx, [sub, handle]) {
+    const c = need(ctx);
+    if (!sub || sub === 'list') {
+      const rows = await outpostRows(ctx.tx, c.id);
+      if (!rows.length) return void ctx.out.push('No outposts. usage: outpost build <world>/deposit-<n>');
+      ctx.out.push(...table([
+        ['OUTPOST', 'DEPOSIT', 'RESOURCE', 'STATUS', 'STORAGE'],
+        ...rows.map(({ o, world, idx, resource, richness }) => [
+          o.handle, depositHandle(world, idx), resource, o.status,
+          `${Math.floor(projectStorage(o, richness, ctx.now).storage)}/${o.capacity}`,
+        ]),
+      ]));
+      return;
+    }
+    if (sub !== 'build' || !handle) throw new GameError('usage: outpost build <world>/deposit-<n>');
+    const { deposit, world } = await findDeposit(ctx.tx, c.id, handle);
+    if (deposit.claimedBy !== c.id) throw new GameError(`You must claim ${depositHandle(world.name, deposit.idx)} first.`);
+    const [existing] = await ctx.tx.select().from(outposts).where(eq(outposts.depositId, deposit.id));
+    if (existing) throw new GameError(`${existing.handle} already occupies that deposit.`);
+    await spend(ctx.tx, c.id, COSTS.outpostBuild, `Outpost construction on ${depositHandle(world.name, deposit.idx)}`, ctx.now);
+    const fresh = await getCompany(ctx.tx, c.id);
+    const n = fresh.outpostCounter + 1;
+    await ctx.tx.update(companies).set({ outpostCounter: n }).where(eq(companies.id, c.id));
+    const [o] = await ctx.tx.insert(outposts).values({
+      companyId: c.id, depositId: deposit.id, handle: `outpost-${n}`, status: 'building', capacity: 600,
+    }).returning();
+    const minutes = DURATIONS.buildMin + ((world.hazard - 1) / 4) * (DURATIONS.buildMax - DURATIONS.buildMin);
+    const endAt = new Date(ctx.now.getTime() + gm(minutes));
+    await ctx.tx.insert(jobs).values({
+      companyId: c.id, type: 'build', actor: o!.handle, startAt: ctx.now, endAt, cost: COSTS.outpostBuild, seed: randomInt(1, 2 ** 31 - 1),
+      params: { outpostId: o!.id, outpost: o!.handle, deposit: depositHandle(world.name, deposit.idx) },
+    });
+    ctx.out.push(`Construction of ${o!.handle} begun on ${depositHandle(world.name, deposit.idx)}. Operational in ${eta(endAt.getTime() - ctx.now.getTime())}.`);
+  },
+
+  async haul(ctx, [shipHandle, outpostHandle, stationHandle]) {
+    const c = need(ctx);
+    if (!shipHandle || !outpostHandle || !stationHandle) throw new GameError('usage: haul <ship> <outpost> <station>');
+    const [ship] = await ctx.tx.select().from(ships).where(and(eq(ships.companyId, c.id), eq(ships.handle, shipHandle)));
+    if (!ship || ship.class !== 'hauler') throw new GameError(`"${shipHandle}" is not one of your haulers.`);
+    if (ship.status !== 'idle') throw new GameError(`${ship.handle} is busy.`);
+    const [o] = await ctx.tx.select().from(outposts).where(and(eq(outposts.companyId, c.id), eq(outposts.handle, outpostHandle)));
+    if (!o) throw new GameError(`Unknown outpost "${outpostHandle}".`);
+    if (o.status !== 'active') throw new GameError(`${o.handle} is still under construction.`);
+    const st = await findStation(ctx.tx, c.id, stationHandle);
+    const [dep] = await ctx.tx.select().from(deposits).where(eq(deposits.id, o.depositId));
+    const [accepts] = await ctx.tx.execute<{ n: number }>(sql`select count(*)::int as n from price_entries where station_id = ${st.id} and commodity = ${dep!.resource}`).then((r) => r.rows);
+    if (!accepts?.n) throw new GameError(`${st.handle} does not buy ${dep!.resource}. Pick another station.`);
+    const from = await locationDistance(ctx.tx, c.id, ship.location);
+    const mid = await locationDistance(ctx.tx, c.id, o.handle);
+    const leg1 = ship.location === o.handle ? DURATIONS.loadMinutes : legMinutes(from, mid) + DURATIONS.loadMinutes;
+    const leg2 = legMinutes(mid, st.distance);
+    const cost = Math.round(COSTS.haulBase + COSTS.haulPerAu * (Math.abs(from - mid) + Math.abs(mid - st.distance)));
+    await spend(ctx.tx, c.id, cost, `Fuel: ${ship.handle} ${o.handle} -> ${st.handle}`, ctx.now);
+    const endAt = new Date(ctx.now.getTime() + gm(leg1));
+    await ctx.tx.update(ships).set({ status: 'busy', location: 'in transit' }).where(eq(ships.id, ship.id));
+    await ctx.tx.insert(jobs).values({
+      companyId: c.id, type: 'haul', actor: ship.handle, startAt: ctx.now, endAt, cost, seed: randomInt(1, 2 ** 31 - 1),
+      params: { phase: 'outbound', outpostId: o.id, outpost: o.handle, stationId: st.id, station: st.handle },
+    });
+    ctx.out.push(
+      `${ship.handle} dispatched: ${o.handle} -> ${st.handle}. Fuel ${fmtCr(cost)}.`,
+      `  Loading at ${o.handle} in ${eta(gm(leg1))}, delivery ~${eta(gm(leg1 + leg2))}.`,
+    );
+  },
+
+  async fleet(ctx, [sub, cls]) {
+    const c = need(ctx);
+    if (sub === 'buy') {
+      if (cls !== 'hauler' && cls !== 'probe') throw new GameError('usage: fleet buy <hauler|probe>');
+      const spec = SHIP_CLASSES[cls as ShipClass];
+      await spend(ctx.tx, c.id, spec.price, `Purchase: ${spec.name}`, ctx.now);
+      const count = (await ctx.tx.select().from(ships).where(and(eq(ships.companyId, c.id), eq(ships.class, cls)))).length;
+      const handle = `${cls === 'probe' ? 'probe' : 'ship'}-${count + 1}`;
+      await ctx.tx.insert(ships).values({ companyId: c.id, handle, class: cls, capacity: spec.capacity, location: 'station-alpha' });
+      ctx.out.push(`${spec.name} delivered to station-alpha as ${handle} for ${fmtCr(spec.price)}.`);
+      return;
+    }
+    const rows = await ctx.tx.select().from(ships).where(eq(ships.companyId, c.id)).orderBy(asc(ships.id));
+    ctx.out.push(...table([
+      ['SHIP', 'CLASS', 'STATUS', 'LOCATION', 'CARGO'],
+      ...rows.map((s) => [s.handle, s.class, s.status, s.location, s.cargoQty ? `${s.cargoQty} ${s.cargoCommodity}` : '-']),
+    ]));
+  },
+
+  async market(ctx, args) {
+    const c = need(ctx);
+    if (args[0] === 'sell') return sell(ctx, c, args.slice(1));
+    const sys = await getSystem(ctx.tx, c.id);
+    const list = await ctx.tx.select().from(stations).where(eq(stations.systemId, sys.id)).orderBy(asc(stations.id));
+    for (const st of list.filter((s) => !args[0] || s.handle === args[0])) {
+      ctx.out.push(`${st.handle}  ${st.name}  (${st.distance} AU)`);
+      const entries = await ctx.tx.execute<{ commodity: string }>(sql`select commodity from price_entries where station_id = ${st.id} order by commodity`);
+      const rows: string[][] = [['  COMMODITY', 'PRICE', 'CAP LEFT', 'HELD', 'EVENT']];
+      for (const { commodity } of entries.rows) {
+        const p = await currentPrice(ctx.tx, st.id, commodity, ctx.now);
+        const [held] = await ctx.tx.select().from(inventory).where(and(eq(inventory.companyId, c.id), eq(inventory.stationId, st.id), eq(inventory.commodity, commodity)));
+        const capLeft = p!.entry.dailyCap - (await soldToday(ctx.tx, c, st.id, commodity, ctx.now));
+        rows.push([`  ${commodity}`, fmtCr(p!.price), String(capLeft), String(held?.qty ?? 0), p!.event ?? '']);
+      }
+      ctx.out.push(...table(rows));
+    }
+  },
+
+  async finance(ctx, [sub, amountStr]) {
+    const c = need(ctx);
+    const amount = Math.floor(Number(amountStr));
+    if (sub === 'loan') {
+      if (!(amount > 0)) throw new GameError('usage: finance loan <amount>');
+      const debt = await openDebt(ctx.tx, c.id);
+      const r = RATINGS[c.rating];
+      if (debt + amount > r.maxDebt) throw new GameError(`At rating ${c.rating} your lenders cap total debt at ${fmtCr(r.maxDebt)}. You owe ${fmtCr(debt)}.`);
+      await ctx.tx.insert(loans).values({ companyId: c.id, principal: amount, dailyRate: r.dailyRate, takenAt: ctx.now });
+      await book(ctx.tx, c.id, amount, 'Loan drawn', ctx.now);
+      ctx.out.push(`Loan of ${fmtCr(amount)} approved at ${(r.dailyRate * 100).toFixed(1)}% per game day. Your loan officer sends warm regards.`);
+      return;
+    }
+    if (sub === 'repay') {
+      if (!(amount > 0)) throw new GameError('usage: finance repay <amount>');
+      const fresh = await getCompany(ctx.tx, c.id);
+      if (fresh.credits < amount) throw new GameError(`You only have ${fmtCr(fresh.credits)}.`);
+      const open = await ctx.tx.select().from(loans).where(and(eq(loans.companyId, c.id), eq(loans.status, 'open'))).orderBy(desc(loans.dailyRate), asc(loans.id));
+      let left = amount;
+      for (const l of open) {
+        if (left <= 0) break;
+        const pay = Math.min(left, l.principal);
+        left -= pay;
+        await ctx.tx.update(loans).set({ principal: l.principal - pay, status: l.principal - pay === 0 ? 'repaid' : 'open' }).where(eq(loans.id, l.id));
+      }
+      const paid = amount - left;
+      if (paid === 0) throw new GameError('You have no open loans. Enjoy the feeling.');
+      await book(ctx.tx, c.id, -paid, 'Loan repayment', ctx.now);
+      ctx.out.push(`Repaid ${fmtCr(paid)}.`);
+      return;
+    }
+    const fin = await financials(ctx.tx, c);
+    const costs = await dailyCosts(ctx.tx, c.id);
+    const recent = await ctx.tx.select().from(ledger).where(eq(ledger.companyId, c.id)).orderBy(desc(ledger.id)).limit(10);
+    ctx.out.push(
+      `Credits ${fmtCr(c.credits)}  Debt ${fmtCr(fin.debt)}  Net worth ${fmtCr(fin.netWorth)}  Rating ${c.rating}`,
+      `Daily costs: wages ${fmtCr(costs.wages)}, upkeep ${fmtCr(costs.upkeep)}, interest ${fmtCr(costs.interest)} = ${fmtCr(costs.total)}`,
+      `Next billing in ${eta(c.lastBilledAt.getTime() + DAY_MS - ctx.now.getTime())}`,
+      'Recent ledger:',
+      ...recent.map((l) => `  ${(l.amount >= 0 ? '+' : '') + l.amount.toLocaleString('en-US')}`.padEnd(14) + l.reason),
+    );
+  },
+
+  async jobs(ctx) {
+    const c = need(ctx);
+    const rows = await ctx.tx.select().from(jobs).where(and(eq(jobs.companyId, c.id), eq(jobs.status, 'running'))).orderBy(asc(jobs.endAt));
+    if (!rows.length) return void ctx.out.push('No running jobs. Idle hands, idle balance sheets.');
+    ctx.out.push(...table([['JOB', 'TYPE', 'ACTOR', 'ETA'], ...rows.map((j) => [`#${j.id}`, j.type, j.actor, eta(j.endAt.getTime() - ctx.now.getTime())])]));
+  },
+
+  async messages(ctx, [sub]) {
+    const c = need(ctx);
+    if (sub === 'read') {
+      await ctx.tx.update(messages).set({ read: true }).where(eq(messages.companyId, c.id));
+      return void ctx.out.push('All messages marked read.');
+    }
+    const rows = await ctx.tx.select().from(messages).where(eq(messages.companyId, c.id)).orderBy(desc(messages.id)).limit(10);
+    for (const m of rows.reverse()) ctx.out.push(`${m.read ? ' ' : '*'} [${m.kind}] ${m.subject}`);
+  },
+
+  async history(ctx) {
+    const rows = await ctx.tx.select().from(companyHistory).where(eq(companyHistory.userId, ctx.userId)).orderBy(desc(companyHistory.endedAt));
+    if (!rows.length) return void ctx.out.push('No dissolved companies. Yet.');
+    for (const h of rows) ctx.out.push(`${h.companyName}: peak ${fmtCr(h.peakNetWorth)}. ${h.cause}`);
+  },
+};
+
+async function sell(ctx: Ctx, c: Company, [commodity, qtyStr, stationHandle]: string[]) {
+  if (!commodity || !qtyStr) throw new GameError('usage: market sell <commodity> <qty|all> [station]');
+  if (!(commodity in COMMODITIES)) throw new GameError(`Unknown commodity "${commodity}". Known: ${Object.keys(COMMODITIES).join(', ')}.`);
+  let held = await ctx.tx.select({ inv: inventory, handle: stations.handle }).from(inventory)
+    .innerJoin(stations, eq(inventory.stationId, stations.id))
+    .where(and(eq(inventory.companyId, c.id), eq(inventory.commodity, commodity), sql`${inventory.qty} > 0`));
+  if (stationHandle) held = held.filter((h) => h.handle === stationHandle);
+  if (!held.length) throw new GameError(`You hold no ${commodity}${stationHandle ? ` at ${stationHandle}` : ''}. Haul some there first.`);
+  if (held.length > 1) throw new GameError(`You hold ${commodity} at several stations; name one: ${held.map((h) => h.handle).join(', ')}.`);
+  const { inv, handle } = held[0]!;
+  const p = await currentPrice(ctx.tx, inv.stationId, commodity, ctx.now);
+  if (!p) throw new GameError(`${handle} does not buy ${commodity}.`);
+  const capLeft = p.entry.dailyCap - (await soldToday(ctx.tx, c, inv.stationId, commodity, ctx.now));
+  const wanted = qtyStr === 'all' ? inv.qty : Math.floor(Number(qtyStr));
+  if (!(wanted > 0)) throw new GameError('Quantity must be a positive number or "all".');
+  const qty = Math.min(wanted, inv.qty, capLeft);
+  if (qty <= 0) throw new GameError(`${handle} has hit today's buy cap for ${commodity}. Try again next game day or another station.`);
+  const income = qty * p.price;
+  await ctx.tx.update(inventory).set({ qty: inv.qty - qty }).where(and(eq(inventory.companyId, c.id), eq(inventory.stationId, inv.stationId), eq(inventory.commodity, commodity)));
+  await ctx.tx.insert(sales).values({ companyId: c.id, stationId: inv.stationId, commodity, dayIndex: dayIndex(c, ctx.now), qty })
+    .onConflictDoUpdate({ target: [sales.companyId, sales.stationId, sales.commodity, sales.dayIndex], set: { qty: sql`${sales.qty} + ${qty}` } });
+  await book(ctx.tx, c.id, income, `Sale: ${qty} ${commodity} at ${handle}`, ctx.now);
+  ctx.out.push(`Sold ${qty} ${commodity} at ${handle} for ${fmtCr(p.price)}/unit = ${fmtCr(income)}.${p.event ? ` (${p.event})` : ''}`);
+  if (qty < wanted) ctx.out.push(`  ${wanted - Math.min(wanted, inv.qty) > 0 ? 'You held less than requested.' : `Daily cap reached; ${Math.min(wanted, inv.qty) - qty} units remain in your hold.`}`);
+}
+
+async function outpostRows(tx: Tx, companyId: number) {
+  return tx
+    .select({ o: outposts, world: worlds.name, idx: deposits.idx, resource: deposits.resource, richness: deposits.trueRichness })
+    .from(outposts)
+    .innerJoin(deposits, eq(outposts.depositId, deposits.id))
+    .innerJoin(worlds, eq(deposits.worldId, worlds.id))
+    .where(eq(outposts.companyId, companyId))
+    .orderBy(asc(outposts.id));
+}
+
+/**
+ * The one entry point for every action. Locks the user and company, resolves
+ * everything due, then runs the command in a savepoint so a rule violation
+ * rolls back the command but keeps the resolved progress.
+ */
+export async function executeCommand(userId: number, line: string): Promise<CommandResult> {
+  const [name, ...args] = tokenize(line.trim());
+  if (!name) return { ok: true, output: [] };
+  const handler = handlers[name.toLowerCase()];
+  if (!handler) return { ok: false, output: [`Unknown command "${name}". Type "help".`] };
+  return db.transaction(async (tx) => {
+    const now = new Date();
+    const company = await prepare(tx, userId, now);
+    const ctx: Ctx = { tx, userId, company, now, out: [] };
+    try {
+      await tx.transaction(async (sp) => handler({ ...ctx, tx: sp }, args));
+      return { ok: true, output: ctx.out };
+    } catch (err) {
+      if (err instanceof GameError) return { ok: false, output: [err.message] };
+      throw err;
+    }
+  });
+}
+
+/** Lock, resolve, and return the user's active company (if any). */
+export async function prepare(tx: Tx, userId: number, now: Date): Promise<Company | null> {
+  await lockUser(tx, userId);
+  const c = await activeCompany(tx, userId);
+  if (!c) return null;
+  await lockCompany(tx, c.id);
+  await resolveCompany(tx, c.id, now);
+  return activeCompany(tx, userId);
+}
