@@ -161,7 +161,9 @@ A third COS-9 app: a real Chromium running in Docker, streamed into its window. 
 
 **Known limits (phase 1).** No sound; video is choppy (screencast frames, not a video stream); the cursor shape doesn't change over links; no file uploads; some sites (Google sign-in, some Cloudflare checks) block headless browsers; no DRM video; the image lacks CJK fonts. Phase 2 swaps the frame stream and input for neko (WebRTC video + audio) while keeping the window, address bar, lifecycle and network sealing.
 
-`npm run browser:pull` pre-fetches the images (~850 MB). `npm run browser:down` removes the containers (keeps logins). `BROWSER_APP=off` hides the app.
+`npm run browser:pull` pre-fetches the images (~850 MB). `npm run browser:down` removes the containers (keeps logins). The app only exists with `BROWSER_APP=on` **and** `DEV_TOOLS=true` (never with `NODE_ENV=production`); otherwise it's hidden and its socket route isn't registered at all. Restart the API after changing either.
+
+When it's switched off, its desktop icon gives up its grid cell (another icon can take it), it's removed from the bar, and an open window closes (its size is kept). When it's switched back on, its icon goes into the first empty cell, filling columns top to bottom, unpinned. Same rule for any app behind a flag.
 
 ## Tests
 

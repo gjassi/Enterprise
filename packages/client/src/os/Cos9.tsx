@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { APP_IDS, DEFAULT_OS_STATE, sanitizeOsState, type OsState } from '@enterprise/shared';
+import { APP_IDS, DEFAULT_OS_STATE, reconcileApps, sanitizeOsState, type OsState } from '@enterprise/shared';
 import { Login } from '../enterprise/Login';
 import { Boot } from './Boot';
 import { Desktop, Wallpaper } from './Desktop';
 import { SessionContext, type Session } from './session';
 import {
-  cachedLook, features, fitRect, flushOsState, gameClock, os, setGameClock, startPersistence, stopPersistence, useStore,
+  cachedLook, features, fitRect, flushOsState, gameClock, iconGrid, isAvailable, os, setGameClock, startPersistence, stopPersistence, useStore,
 } from './store';
 import { useDocumentVisible } from './fullscreen';
 import './apps';
@@ -42,6 +42,15 @@ function fitWindows(s: OsState): OsState {
   return { ...s, windows };
 }
 
+/**
+ * Apply the server's feature flags: switched-off apps give up their icon cell,
+ * pin and open window; returning ones take the next free cell.
+ */
+function applyFeatures(who: Me, state: OsState): OsState {
+  features.set({ browser: !!who.features?.browser });
+  return reconcileApps(state, APP_IDS.filter(isAvailable), iconGrid().rows);
+}
+
 // Before anyone signs in, use the last look this browser saw.
 os.set({ ...os.get(), ...cachedLook() });
 
@@ -62,8 +71,9 @@ export function Cos9() {
   const enterDesktop = useCallback(async () => {
     const [who, state] = await Promise.all([fetchMe(), fetchOsState()]);
     if (!who) return setMe(null);
-    features.set({ browser: !!who.features?.browser });
+    // Persist from what the server has, then apply the flag cleanup as a change so it's saved right away.
     startPersistence(fitWindows(state));
+    os.set((s) => applyFeatures(who, s));
     setGameClock(who);
     setMe(who);
   }, []);
@@ -142,6 +152,8 @@ function SessionWatch({ onExpired }: { onExpired: () => void }) {
       if (stop) return;
       if (!who) return onExpired();
       setGameClock(who);
+      // A flag flipped while signed in (API restarted with a different .env): adjust the desktop now.
+      if (!!who.features?.browser !== features.get().browser) os.set((s) => applyFeatures(who, s));
     }).catch(() => {});
     tick();
     const t = setInterval(tick, 60_000);

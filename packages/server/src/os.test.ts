@@ -99,3 +99,29 @@ test('/api/me reports the user and no company before founding', async () => {
   assert.equal(me.company, null);
   assert.equal(typeof me.timeScale, 'number');
 });
+
+test('the browser app needs BROWSER_APP=on and DEV_TOOLS, else it is hidden and unreachable', async () => {
+  const saved = { dev: process.env.DEV_TOOLS, app: process.env.BROWSER_APP };
+  const check = async (dev: string | undefined, browser: string | undefined, expected: boolean) => {
+    process.env.DEV_TOOLS = dev;
+    if (browser === undefined) delete process.env.BROWSER_APP; else process.env.BROWSER_APP = browser;
+    const a = await buildApp({ logger: false });
+    try {
+      const me = (await a.inject({ method: 'GET', url: '/api/me', headers: { cookie } })).json();
+      assert.equal(me.features.browser, expected, `DEV_TOOLS=${dev} BROWSER_APP=${browser}`);
+      const ws = await a.inject({ method: 'GET', url: '/api/browser/ws', headers: { cookie, connection: 'upgrade', upgrade: 'websocket' } });
+      if (!expected) assert.equal(ws.statusCode, 404);
+    } finally {
+      await a.close();
+    }
+  };
+  try {
+    await check('false', 'on', false);
+    await check('true', undefined, false);
+    await check('true', 'off', false);
+    await check('true', 'on', true);
+  } finally {
+    process.env.DEV_TOOLS = saved.dev;
+    if (saved.app === undefined) delete process.env.BROWSER_APP; else process.env.BROWSER_APP = saved.app;
+  }
+});

@@ -38,6 +38,8 @@ export interface WindowState {
   maximized: boolean;
 }
 
+export interface IconPos { col: number; row: number }
+
 export interface OsState {
   version: 1;
   theme: ThemeId;
@@ -45,7 +47,8 @@ export interface OsState {
   wallpaper: WallpaperId;
   /** Server-set timestamp of the uploaded wallpaper (cache-busting), or null. */
   wallpaperAt: number | null;
-  icons: Record<AppId, { col: number; row: number }>;
+  /** Desktop grid cell per app. An app with no entry has no icon (switched off, or not placed yet). */
+  icons: Partial<Record<AppId, IconPos>>;
   pinned: AppId[];
   windows: Partial<Record<AppId, WindowState>>;
   /** Window stacking order, bottom to top. */
@@ -58,7 +61,7 @@ export const DEFAULT_OS_STATE: OsState = {
   uiScale: 1,
   wallpaper: 'horizon',
   wallpaperAt: null,
-  icons: { enterprise: { col: 0, row: 0 }, settings: { col: 0, row: 1 }, browser: { col: 0, row: 2 } },
+  icons: { enterprise: { col: 0, row: 0 }, settings: { col: 0, row: 1 } },
   pinned: ['enterprise', 'settings'],
   windows: { enterprise: { rect: null, open: true, minimized: false, maximized: false } },
   zOrder: ['enterprise'],
@@ -93,12 +96,21 @@ export function sanitizeOsState(input: unknown): OsState {
       ? (input.wallpaper as WallpaperId) : d.wallpaper;
   const wallpaperAt = typeof input.wallpaperAt === 'number' && Number.isFinite(input.wallpaperAt) ? input.wallpaperAt : null;
 
-  const icons = structuredClone(d.icons);
+  // Keep only valid cells; if two apps claim one cell the first keeps it and the other is left unplaced.
+  let icons: OsState['icons'] = {};
   if (isObj(input.icons)) {
+    const taken = new Set<string>();
     for (const id of APP_IDS) {
       const p = input.icons[id];
-      if (isObj(p)) icons[id] = { col: num(p.col, 0, 63, icons[id].col), row: num(p.row, 0, 63, icons[id].row) };
+      if (!isObj(p)) continue;
+      const pos = { col: num(p.col, 0, 63, 0), row: num(p.row, 0, 63, 0) };
+      const key = `${pos.col},${pos.row}`;
+      if (taken.has(key)) continue;
+      taken.add(key);
+      icons[id] = pos;
     }
+  } else {
+    icons = structuredClone(d.icons);
   }
 
   const windows: OsState['windows'] = {};
@@ -122,6 +134,42 @@ export function sanitizeOsState(input: unknown): OsState {
   for (const id of APP_IDS) if (windows[id]?.open && !zOrder.includes(id)) zOrder.push(id);
 
   return { version: 1, theme, uiScale, wallpaper, wallpaperAt, icons, pinned, windows, zOrder };
+}
+
+/**
+ * Fit the desktop to the apps this server offers. An app that's switched off
+ * gives up its desktop cell and bar pin, and its window closes (its size is
+ * kept). An available app without a cell (new, or back after being switched
+ * off) takes the first empty one, filling columns top to bottom.
+ */
+export function reconcileApps(s: OsState, available: readonly AppId[], rowsPerColumn: number): OsState {
+  const on = new Set(available);
+  const rows = Math.max(1, Math.floor(rowsPerColumn));
+  const icons: OsState['icons'] = {};
+  for (const id of APP_IDS) if (on.has(id) && s.icons[id]) icons[id] = s.icons[id];
+  const taken = new Set(Object.values(icons).map((p) => `${p!.col},${p!.row}`));
+  for (const id of APP_IDS) {
+    if (!on.has(id) || icons[id]) continue;
+    for (let i = 0; ; i++) {
+      const pos = { col: Math.floor(i / rows), row: i % rows };
+      if (taken.has(`${pos.col},${pos.row}`)) continue;
+      taken.add(`${pos.col},${pos.row}`);
+      icons[id] = pos;
+      break;
+    }
+  }
+  const windows: OsState['windows'] = { ...s.windows };
+  for (const id of APP_IDS) {
+    const w = windows[id];
+    if (!on.has(id) && w?.open) windows[id] = { ...w, open: false, minimized: false };
+  }
+  return {
+    ...s,
+    icons,
+    pinned: s.pinned.filter((id) => on.has(id)),
+    windows,
+    zOrder: s.zOrder.filter((id) => on.has(id)),
+  };
 }
 
 /** Check an uploaded wallpaper's real type from its first bytes. */

@@ -2,6 +2,7 @@ import type WebSocket from 'ws';
 import { BROWSER_HOME, parseClientMsg, type ClientMsg, type Phase, type ServerMsg } from '@enterprise/shared';
 import { Cdp } from './cdp.js';
 import { containersStop, containersUp, waitForDevtools } from './docker.js';
+import { devToolsEnabled } from '../game/dev.js';
 
 /** After the app's window closes (socket gone), wait this long before powering down. Covers reloads. */
 const CLOSE_GRACE_MS = 15_000;
@@ -402,4 +403,5 @@ export class BrowserHost {
 let host: BrowserHost | null = null;
 export const browserHost = () => (host ??= new BrowserHost());
 export const existingBrowserHost = () => host;
-export const browserEnabled = () => (process.env.BROWSER_APP ?? 'on') !== 'off';
+/** Opt-in and dev-only: needs BROWSER_APP=on and DEV_TOOLS=true (never in production). */
+export const browserEnabled = () => devToolsEnabled() && process.env.BROWSER_APP === 'on';

@@ -175,6 +175,7 @@ const patchWin = (s: OsState, id: AppId, patch: Partial<WindowState>): OsState =
 const toTop = (z: AppId[], id: AppId) => [...z.filter((x) => x !== id), id];
 
 export function openApp(id: AppId) {
+  if (!isAvailable(id)) return;
   os.set((s) => {
     const w = win(s, id);
     return { ...patchWin(s, id, { open: true, minimized: false, rect: fitRect(id, w.rect) }), zOrder: toTop(s.zOrder, id) };
@@ -233,11 +234,29 @@ export const pinApp = (id: AppId) => os.set((s) => (s.pinned.includes(id) ? s : 
 export const unpinApp = (id: AppId) => os.set((s) => ({ ...s, pinned: s.pinned.filter((x) => x !== id) }));
 export const setPinned = (pinned: AppId[]) => os.set((s) => ({ ...s, pinned }));
 
+/** Desktop icon grid, in rem (so UI scale applies). Must match --icon-cell in themes.css. */
+export const ICON_PAD_REM = 0.75;
+export const ICON_CELL_REM = 6.5;
+/** How many icon cells fit on the desk right now. */
+export function iconGrid() {
+  const rem = remPx();
+  const cell = ICON_CELL_REM * rem;
+  const pad = ICON_PAD_REM * rem;
+  const d = deskSize();
+  return {
+    cell, pad,
+    cols: Math.max(1, Math.floor((d.w - pad) / cell)),
+    rows: Math.max(1, Math.floor((d.h - pad) / cell)),
+  };
+}
+
 export function moveIcon(id: AppId, col: number, row: number) {
   os.set((s) => {
     const icons = { ...s.icons };
     const from = icons[id];
-    const other = APP_IDS.find((o) => o !== id && icons[o].col === col && icons[o].row === row);
+    if (!from) return s;
+    // Only icons on the desk count: a switched-off app holds no cell.
+    const other = APP_IDS.find((o) => o !== id && isAvailable(o) && icons[o]?.col === col && icons[o]?.row === row);
     if (other) icons[other] = { ...from }; // swap into the vacated cell
     icons[id] = { col, row };
     return { ...s, icons };

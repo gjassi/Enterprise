@@ -1,13 +1,13 @@
 import { memo, useCallback, useEffect, useMemo, useRef, type PointerEvent as RPointerEvent } from 'react';
-import { APP_IDS, type AppId, type OsState } from '@enterprise/shared';
+import { APP_IDS, type AppId, type IconPos } from '@enterprise/shared';
 import { APPS } from './apps';
 import { Bar } from './Bar';
 import { ContextMenu } from './ContextMenu';
 import { ErrorBoundary } from './ErrorBoundary';
 import { enterFullscreen, exitFullscreen, isFullscreen, useDocumentVisible } from './fullscreen';
 import {
-  closeApp, closeMenu, countRender, deskSize, fitRect, focusApp, moveIcon, openApp, openMenu, os, pinApp,
-  promptFocus, remPx, selectIcon, useAvailable, topVisible, ui, unpinApp, useStore,
+  closeApp, closeMenu, countRender, fitRect, focusApp, moveIcon, openApp, openMenu, os, pinApp,
+  promptFocus, selectIcon, useAvailable, ICON_CELL_REM, ICON_PAD_REM, iconGrid, topVisible, ui, unpinApp, useStore,
 } from './store';
 import { WindowFrame } from './WindowFrame';
 
@@ -143,18 +143,16 @@ function DesktopIcons() {
   const available = useAvailable();
   return (
     <>
-      {APP_IDS.filter(available).map((id) => (
-        <DesktopIcon key={id} id={id} pos={icons[id]} selected={selected === id} pinned={pinned.includes(id)} onSelect={selectIcon} />
+      {APP_IDS.filter((id) => available(id) && icons[id]).map((id) => (
+        <DesktopIcon key={id} id={id} pos={icons[id]!} selected={selected === id} pinned={pinned.includes(id)} onSelect={selectIcon} />
       ))}
     </>
   );
 }
 
-const ICON_PAD_REM = 0.75;
-const ICON_CELL_REM = 6.5;
 
 const DesktopIcon = memo(function DesktopIcon({ id, pos, selected, pinned, onSelect }: {
-  id: AppId; pos: OsState['icons'][AppId]; selected: boolean; pinned: boolean; onSelect: (id: AppId) => void;
+  id: AppId; pos: IconPos; selected: boolean; pinned: boolean; onSelect: (id: AppId) => void;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const app = APPS[id];
@@ -164,9 +162,7 @@ const DesktopIcon = memo(function DesktopIcon({ id, pos, selected, pinned, onSel
     if (e.button !== 0) return;
     onSelect(id);
     const el = ref.current!;
-    const rem = remPx();
-    const cell = ICON_CELL_REM * rem;
-    const pad = ICON_PAD_REM * rem;
+    const { cell, pad, cols, rows } = iconGrid();
     const baseX = pad + pos.col * cell;
     const baseY = pad + pos.row * cell;
     const sx = e.clientX;
@@ -192,11 +188,8 @@ const DesktopIcon = memo(function DesktopIcon({ id, pos, selected, pinned, onSel
       if (raf) cancelAnimationFrame(raf);
       if (!dragging) return;
       el.classList.remove('dragging');
-      const d = deskSize();
-      const maxCol = Math.max(0, Math.floor((d.w - pad) / cell) - 1);
-      const maxRow = Math.max(0, Math.floor((d.h - pad) / cell) - 1);
-      const col = Math.min(maxCol, Math.max(0, Math.round((x - pad) / cell)));
-      const row = Math.min(maxRow, Math.max(0, Math.round((y - pad) / cell)));
+      const col = Math.min(cols - 1, Math.max(0, Math.round((x - pad) / cell)));
+      const row = Math.min(rows - 1, Math.max(0, Math.round((y - pad) / cell)));
       el.style.transform = '';
       moveIcon(id, col, row);
     };
