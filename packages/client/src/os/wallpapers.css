@@ -1,0 +1,72 @@
+/*
+ * Built-in wallpapers: static CSS only (painted once, never animated).
+ * Applied as .wp-<id> on the wallpaper layer and on Settings thumbnails.
+ */
+.wp { position: absolute; inset: 0; overflow: hidden; background-color: var(--desk-bg); }
+
+/* Horizon: synthwave sunset over a perspective grid. */
+.wp-horizon {
+  background:
+    linear-gradient(to bottom, #0d0221 0%, #2a0845 38%, #6b1a6e 52%, #ff6a3d 62%, #120320 62.2%, #120320 100%);
+}
+.wp-horizon::before {
+  /* Sun with the classic horizontal cuts. */
+  content: ''; position: absolute; left: 50%; top: 22%; width: 34vmin; height: 34vmin; transform: translateX(-50%);
+  border-radius: 50%;
+  background: linear-gradient(to bottom, #ffe66d 0%, #ff8e3c 55%, #ff3d7f 100%);
+  -webkit-mask: linear-gradient(to bottom, #000 0 58%, transparent 58% 61%, #000 61% 68%, transparent 68% 72%, #000 72% 79%, transparent 79% 84%, #000 84% 90%, transparent 90%);
+          mask: linear-gradient(to bottom, #000 0 58%, transparent 58% 61%, #000 61% 68%, transparent 68% 72%, #000 72% 79%, transparent 79% 84%, #000 84% 90%, transparent 90%);
+  filter: drop-shadow(0 0 2vmin rgba(255, 110, 90, 0.6));
+}
+.wp-horizon::after {
+  /* Floor grid, tilted into the distance. */
+  content: ''; position: absolute; left: -50%; right: -50%; top: 62%; height: 80%;
+  transform-origin: top center; transform: perspective(40vmin) rotateX(58deg);
+  background:
+    repeating-linear-gradient(to right, rgba(255, 61, 187, 0.75) 0 2px, transparent 2px 6vmin),
+    repeating-linear-gradient(to bottom, rgba(255, 61, 187, 0.75) 0 2px, transparent 2px 6vmin);
+}
+
+/* Neon Grid: flat blueprint grid with a soft vignette. */
+.wp-grid {
+  background:
+    radial-gradient(ellipse at 50% 40%, rgba(34, 211, 238, 0.16), transparent 65%),
+    repeating-linear-gradient(to right, rgba(34, 211, 238, 0.22) 0 1px, transparent 1px 48px),
+    repeating-linear-gradient(to bottom, rgba(34, 211, 238, 0.22) 0 1px, transparent 1px 48px),
+    #070a16;
+}
+.wp-grid::after {
+  content: ''; position: absolute; inset: 0;
+  background:
+    repeating-linear-gradient(to right, rgba(224, 79, 255, 0.35) 0 1px, transparent 1px 240px),
+    repeating-linear-gradient(to bottom, rgba(224, 79, 255, 0.35) 0 1px, transparent 1px 240px);
+}
+
+/* Halftone: magenta dot field fading into deep violet. */
+.wp-dots {
+  background: radial-gradient(circle at 75% 25%, #3b0f4f, #12091f 60%);
+}
+.wp-dots::after {
+  content: ''; position: absolute; inset: 0;
+  background-image: radial-gradient(circle, rgba(255, 79, 163, 0.85) 1.6px, transparent 2.2px);
+  background-size: 14px 14px;
+  -webkit-mask: radial-gradient(circle at 75% 25%, #000 0%, transparent 70%);
+          mask: radial-gradient(circle at 75% 25%, #000 0%, transparent 70%);
+}
+
+/* Chroma Bands: charcoal with a run of vivid stripes. */
+.wp-bands {
+  background:
+    linear-gradient(to bottom,
+      transparent 0 58%,
+      var(--chip-1) 58% 61%, var(--chip-2) 61% 64%, var(--chip-3) 64% 67%,
+      var(--chip-4) 67% 70%, var(--chip-5) 70% 73%, var(--chip-6) 73% 76%,
+      transparent 76%),
+    radial-gradient(ellipse at 30% 20%, #2c2c34, #141418 70%);
+}
+.wp-bands::after {
+  content: ''; position: absolute; inset: 0;
+  background: repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.18) 0 1px, transparent 1px 4px);
+}
+
+.wp-custom { background-size: cover; background-position: center; background-repeat: no-repeat; }

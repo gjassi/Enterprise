@@ -1,0 +1,199 @@
+/*
+ * COS-9 themes. Every colour, font and chrome metric used by COS-9 and its apps
+ * is a variable here. To restyle, edit a theme block; to add a theme, copy one,
+ * give it a new data-theme name and add the id to THEMES in shared/src/os.ts.
+ */
+:root {
+  --font-mono: 'IBM Plex Mono', 'JetBrains Mono', 'SF Mono', Menlo, Consolas, monospace;
+  --font-ui: var(--font-mono);
+
+  /* Chrome metrics (rem, so UI scale applies). */
+  --bar-h: 3rem;
+  --title-h: 1.9rem;
+  --frame-w: 3px;
+  --radius: 2px;
+  --icon-cell: 6.5rem;
+  --icon-size: 3rem;
+
+  /* Boot sequence colour blocks. */
+  --chip-1: #ff4b3e;
+  --chip-2: #ffb000;
+  --chip-3: #39e46b;
+  --chip-4: #22d3ee;
+  --chip-5: #4f7dff;
+  --chip-6: #e04fff;
+}
+
+/* Default: green/black phosphor with beige/grey CRT hardware accents. */
+:root, :root[data-theme='default'], [data-theme='default'] {
+  --desk-bg: #0b0d0b;
+  --boot-bg: #000;
+  --boot-fg: #33ff66;
+  --boot-em: #e8ffe8;
+  --boot-dim: #1c8a3c;
+
+  --bar-bg: #24231f;
+  --bar-fg: #d8d0b8;
+  --bar-edge: #c9c1a8;
+  --bar-hover: rgba(201, 193, 168, 0.14);
+  --bar-indicator: #33ff66;
+
+  --win-frame: #c9c1a8;
+  --win-frame-hi: #e4dcc4;
+  --win-frame-lo: #8c8572;
+  --win-title-bg: #2b2a26;
+  --win-title-fg: #33ff66;
+  --win-title-bg-inactive: #3a3933;
+  --win-title-fg-inactive: #8c8572;
+  --win-body-bg: #000;
+  --win-shadow: 0 0.6rem 1.8rem rgba(0, 0, 0, 0.55);
+  --ctl-bg: #c9c1a8;
+  --ctl-fg: #24231f;
+  --ctl-hover: #e4dcc4;
+  --ctl-close-hover: #d9534f;
+
+  --menu-bg: #e4dcc4;
+  --menu-fg: #24231f;
+  --menu-hover-bg: #24231f;
+  --menu-hover-fg: #33ff66;
+  --menu-edge: #8c8572;
+
+  --icon-fg: #e8ffe8;
+  --icon-tile: #1b1f1b;
+  --icon-tile-edge: #c9c1a8;
+  --icon-glyph: #33ff66;
+  --icon-label-bg: rgba(0, 0, 0, 0.55);
+  --icon-selected: rgba(51, 255, 102, 0.22);
+
+  --panel-bg: #0d0f0d;
+  --panel-fg: #c8f5d2;
+  --panel-dim: #5f8f6b;
+  --panel-edge: #2e4a36;
+  --panel-accent: #33ff66;
+  --panel-accent-fg: #000;
+
+  --term-bg: #000;
+  --term-fg: #33ff66;
+  --term-dim: #1c8a3c;
+  --term-faint: #0d3d1b;
+  --term-em: #e8ffe8;
+  --term-warn: #ffb000;
+  --term-danger: #ff4d4d;
+  --term-glow: rgba(51, 255, 102, 0.35);
+}
+
+/* Beige/Grey 90s: putty plastic, grey bevels, amber monochrome display. */
+:root[data-theme='beige'], [data-theme='beige'] {
+  --desk-bg: #3c7a78;
+  --boot-bg: #14110b;
+  --boot-fg: #ffbf47;
+  --boot-em: #fff1d0;
+  --boot-dim: #9c7a35;
+
+  --bar-bg: #d6cfb8;
+  --bar-fg: #1d1b16;
+  --bar-edge: #f3eedd;
+  --bar-hover: rgba(0, 0, 0, 0.08);
+  --bar-indicator: #1d1b16;
+
+  --win-frame: #c0bcae;
+  --win-frame-hi: #f3eedd;
+  --win-frame-lo: #6f6b60;
+  --win-title-bg: #3d4a6b;
+  --win-title-fg: #fff6dc;
+  --win-title-bg-inactive: #8d8b84;
+  --win-title-fg-inactive: #dedbd0;
+  --win-body-bg: #14110b;
+  --win-shadow: 0.25rem 0.25rem 0 rgba(0, 0, 0, 0.35);
+  --ctl-bg: #c0bcae;
+  --ctl-fg: #1d1b16;
+  --ctl-hover: #f3eedd;
+  --ctl-close-hover: #c0392b;
+
+  --menu-bg: #d6cfb8;
+  --menu-fg: #1d1b16;
+  --menu-hover-bg: #3d4a6b;
+  --menu-hover-fg: #fff6dc;
+  --menu-edge: #6f6b60;
+
+  --icon-fg: #fff6dc;
+  --icon-tile: #d6cfb8;
+  --icon-tile-edge: #6f6b60;
+  --icon-glyph: #3d4a6b;
+  --icon-label-bg: rgba(29, 27, 22, 0.55);
+  --icon-selected: rgba(255, 246, 220, 0.25);
+
+  --panel-bg: #e8e2cf;
+  --panel-fg: #1d1b16;
+  --panel-dim: #6f6b60;
+  --panel-edge: #b3ad9b;
+  --panel-accent: #3d4a6b;
+  --panel-accent-fg: #fff6dc;
+
+  --term-bg: #14110b;
+  --term-fg: #ffbf47;
+  --term-dim: #9c7a35;
+  --term-faint: #4a3a1a;
+  --term-em: #fff1d0;
+  --term-warn: #ff8a3d;
+  --term-danger: #ff5a4a;
+  --term-glow: rgba(255, 191, 71, 0.3);
+}
+
+/* Dark Sci-fi: deep navy, cyan readouts, magenta accents. */
+:root[data-theme='scifi'], [data-theme='scifi'] {
+  --desk-bg: #04060c;
+  --boot-bg: #02040a;
+  --boot-fg: #4fe3ff;
+  --boot-em: #e6fbff;
+  --boot-dim: #1f6f85;
+
+  --bar-bg: rgba(8, 13, 26, 0.92);
+  --bar-fg: #b9ecff;
+  --bar-edge: #1f6f85;
+  --bar-hover: rgba(79, 227, 255, 0.12);
+  --bar-indicator: #ff3dbb;
+
+  --win-frame: #13203a;
+  --win-frame-hi: #2a4a7a;
+  --win-frame-lo: #070c18;
+  --win-title-bg: #0b1426;
+  --win-title-fg: #4fe3ff;
+  --win-title-bg-inactive: #0a101d;
+  --win-title-fg-inactive: #3b6a80;
+  --win-body-bg: #05070d;
+  --win-shadow: 0 0 0 1px rgba(79, 227, 255, 0.25), 0 0.8rem 2rem rgba(0, 0, 0, 0.7);
+  --ctl-bg: #13203a;
+  --ctl-fg: #b9ecff;
+  --ctl-hover: #22406e;
+  --ctl-close-hover: #ff3dbb;
+
+  --menu-bg: #0b1426;
+  --menu-fg: #b9ecff;
+  --menu-hover-bg: #4fe3ff;
+  --menu-hover-fg: #04060c;
+  --menu-edge: #1f6f85;
+
+  --icon-fg: #e6fbff;
+  --icon-tile: #0b1426;
+  --icon-tile-edge: #4fe3ff;
+  --icon-glyph: #ff3dbb;
+  --icon-label-bg: rgba(4, 6, 12, 0.6);
+  --icon-selected: rgba(79, 227, 255, 0.2);
+
+  --panel-bg: #070b15;
+  --panel-fg: #b9ecff;
+  --panel-dim: #4d7f95;
+  --panel-edge: #16304f;
+  --panel-accent: #ff3dbb;
+  --panel-accent-fg: #04060c;
+
+  --term-bg: #05070d;
+  --term-fg: #4fe3ff;
+  --term-dim: #2a8aa3;
+  --term-faint: #0e2a3a;
+  --term-em: #e6fbff;
+  --term-warn: #ffc24f;
+  --term-danger: #ff4f7a;
+  --term-glow: rgba(79, 227, 255, 0.35);
+}

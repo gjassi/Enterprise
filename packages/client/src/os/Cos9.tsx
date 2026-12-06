@@ -1,0 +1,149 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { APP_IDS, DEFAULT_OS_STATE, sanitizeOsState, type OsState } from '@enterprise/shared';
+import { Login } from '../enterprise/Login';
+import { Boot } from './Boot';
+import { Desktop, Wallpaper } from './Desktop';
+import { SessionContext, type Session } from './session';
+import {
+  cachedLook, fitRect, flushOsState, gameClock, os, setGameClock, startPersistence, stopPersistence, useStore,
+} from './store';
+import { useDocumentVisible } from './fullscreen';
+import './apps';
+
+export interface Me {
+  user: { email: string };
+  company: { name: string; foundedAt: number } | null;
+  timeScale: number;
+  serverNow: number;
+  devTools: boolean;
+}
+
+async function fetchMe(): Promise<Me | null> {
+  const r = await fetch('/api/me', { credentials: 'same-origin' });
+  if (r.status === 401) return null;
+  if (!r.ok) throw new Error(`/api/me ${r.status}`);
+  return r.json();
+}
+
+async function fetchOsState(): Promise<OsState> {
+  const r = await fetch('/api/os/state', { credentials: 'same-origin' });
+  if (!r.ok) return structuredClone(DEFAULT_OS_STATE);
+  return sanitizeOsState((await r.json()).state);
+}
+
+/** Restore windows on this screen size (remembered rects may come from a bigger monitor). */
+function fitWindows(s: OsState): OsState {
+  const windows = { ...s.windows };
+  for (const id of APP_IDS) {
+    const w = windows[id];
+    if (w?.open) windows[id] = { ...w, rect: fitRect(id, w.rect) };
+  }
+  return { ...s, windows };
+}
+
+// Before anyone signs in, use the last look this browser saw.
+os.set({ ...os.get(), ...cachedLook() });
+
+type Phase = 'boot' | 'locked' | 'desktop';
+
+export function Cos9() {
+  const [phase, setPhase] = useState<Phase>('boot');
+  const [me, setMe] = useState<Me | null | undefined>(undefined);
+
+  // Theme and UI scale are applied at the root so every app inherits them.
+  const theme = useStore(os, (s) => s.theme);
+  const uiScale = useStore(os, (s) => s.uiScale);
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    document.documentElement.style.fontSize = `${13 * uiScale}px`;
+  }, [theme, uiScale]);
+
+  const enterDesktop = useCallback(async () => {
+    const [who, state] = await Promise.all([fetchMe(), fetchOsState()]);
+    if (!who) return setMe(null);
+    startPersistence(fitWindows(state));
+    setGameClock(who);
+    setMe(who);
+  }, []);
+
+  // Session check runs during the boot animation.
+  useEffect(() => {
+    fetchMe()
+      .then((who) => (who ? enterDesktop() : setMe(null)))
+      .catch(() => setMe(null));
+  }, [enterDesktop]);
+
+  const onBootDone = useCallback(() => setPhase(me ? 'desktop' : 'locked'), [me]);
+
+  const logout = useCallback(async () => {
+    await flushOsState();
+    stopPersistence();
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+    os.set({ ...structuredClone(DEFAULT_OS_STATE), ...cachedLook() });
+    gameClock.set({ active: false, foundedAt: 0, timeScale: 1, offset: 0 });
+    setMe(null);
+    setPhase('locked');
+  }, []);
+
+  const session: Session | null = useMemo(() => (me ? { email: me.user.email, logout } : null), [me, logout]);
+
+  if (phase === 'boot') return <Boot ready={me !== undefined} onDone={onBootDone} />;
+
+  if (phase === 'locked' || !session) {
+    return (
+      <LockScreen
+        onAuthed={async () => {
+          await enterDesktop();
+          setPhase('desktop');
+        }}
+      />
+    );
+  }
+
+  return (
+    <SessionContext.Provider value={session}>
+      <SessionWatch onExpired={logout} />
+      <Desktop />
+    </SessionContext.Provider>
+  );
+}
+
+/**
+ * Login lockdown: the Enterprise sign-in fills the screen as a maximized
+ * window with no controls. No icons, bar or menus until you're in.
+ */
+function LockScreen({ onAuthed }: { onAuthed: () => void }) {
+  return (
+    <div className="cos locked" onContextMenu={(e) => e.preventDefault()}>
+      <Wallpaper />
+      <div className="cos-desk">
+        <div className="cos-window focused locked" role="dialog" aria-label="Enterprise Terminal sign in">
+          <div className="cos-window-body">
+            <Login onAuthed={onAuthed} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Keeps the bar clock honest and notices an expired session. Light: one small
+ * request a minute, paused while the tab is hidden.
+ */
+function SessionWatch({ onExpired }: { onExpired: () => void }) {
+  const visible = useDocumentVisible();
+  useEffect(() => {
+    if (!visible) return;
+    let stop = false;
+    const tick = () => fetchMe().then((who) => {
+      if (stop) return;
+      if (!who) return onExpired();
+      setGameClock(who);
+    }).catch(() => {});
+    tick();
+    const t = setInterval(tick, 60_000);
+    return () => { stop = true; clearInterval(t); };
+  }, [visible, onExpired]);
+  return null;
+}

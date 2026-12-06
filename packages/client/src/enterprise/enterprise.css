@@ -1,0 +1,140 @@
+/*
+ * Enterprise Terminal app. Everything is scoped under .ent so it can't leak into
+ * COS-9. Colours come from the active theme (os/themes.css: --term-*).
+ */
+.ent {
+  --bg: var(--term-bg);
+  --fg: var(--term-fg);
+  --dim: var(--term-dim);
+  --faint: var(--term-faint);
+  --em: var(--term-em);
+  --warn: var(--term-warn);
+  --danger: var(--term-danger);
+  height: 100%;
+  background: var(--bg);
+  color: var(--fg);
+  font: 1rem/1.45 var(--font-mono);
+  container-type: inline-size;
+  container-name: ent;
+}
+.ent ::selection { background: var(--fg); color: var(--bg); }
+.ent input, .ent button { font: inherit; color: inherit; }
+.ent .dim { color: var(--dim); }
+.ent .em, .ent b.em { color: var(--em); font-weight: normal; }
+.ent .warn { color: var(--warn); }
+.ent .up { color: var(--em); }
+.ent .err { color: var(--danger); }
+.ent .danger-text { color: var(--danger); }
+.ent .k-success { color: var(--fg); }
+.ent .k-memo { color: var(--em); }
+.ent .k-info { color: var(--dim); }
+.ent .k-warning { color: var(--warn); }
+.ent .k-danger { color: var(--danger); }
+
+.ent .cursor { display: inline-block; width: 0.6em; height: 1.1em; background: var(--fg); margin-left: 0.15em; vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+.ent .blink { animation: blink 1s steps(1) infinite; }
+
+/* Boxes with ASCII-like borders and inset titles */
+.ent .box { position: relative; border: 1px solid var(--dim); padding: 1.1em 0.9em 0.8em; margin-top: 0.6em; }
+.ent .box-title { position: absolute; top: -0.75em; left: 0.75em; background: var(--bg); padding: 0 0.45em; color: var(--em); }
+.ent .box-title::before { content: '┤ '; color: var(--dim); }
+.ent .box-title::after { content: ' ├'; color: var(--dim); }
+.ent .box-actions { position: absolute; top: -0.85em; right: 0.75em; background: var(--bg); padding: 0 0.45em; display: flex; gap: 0.45em; }
+.ent .box.danger { border-color: var(--danger); color: var(--danger); }
+.ent .box p { margin: 0.3em 0; }
+.ent .stack { display: flex; flex-direction: column; gap: 1.1em; }
+.ent .row { display: flex; gap: 0.75em; align-items: center; margin-top: 0.75em; flex-wrap: wrap; }
+
+.ent .btn { background: none; border: none; color: var(--fg); cursor: pointer; padding: 0 0.15em; white-space: nowrap; }
+.ent .btn:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
+.ent .btn.warn { color: var(--warn); }
+.ent .btn.warn:hover:not(:disabled) { background: var(--warn); color: var(--bg); }
+.ent .btn.danger { color: var(--danger); animation: blink 1s steps(1) infinite; }
+.ent .btn.danger:hover { background: var(--danger); color: var(--bg); animation: none; }
+.ent .btn:disabled { color: var(--faint); cursor: not-allowed; }
+.ent .btn.link { color: var(--dim); }
+.ent .btn.link:hover { color: var(--bg); }
+.ent input.num, .ent input.text { background: var(--bg); border: none; border-bottom: 1px solid var(--dim); outline: none; caret-color: var(--fg); width: 12ch; }
+.ent input.text { width: 32ch; }
+
+.ent table { border-collapse: collapse; width: 100%; }
+.ent th { text-align: left; color: var(--dim); font-weight: normal; border-bottom: 1px dashed var(--faint); }
+.ent td, .ent th { padding: 0.15em 0.75em 0.15em 0; vertical-align: top; }
+.ent td { white-space: nowrap; }
+.ent pre { margin: 0; font: inherit; }
+
+/* Login (shown in the locked COS-9 window) */
+.ent.login-screen { overflow: auto; }
+.ent .login { max-width: 56em; margin: 6vh auto; padding: 0 1rem; }
+.ent .banner { color: var(--fg); text-shadow: 0 0 6px var(--term-glow); font-size: 0.92rem; }
+.ent .login-box { display: flex; flex-direction: column; gap: 0.75em; margin-top: 2em; padding: 1.5em; }
+.ent .login-box input { background: none; border: none; outline: none; caret-color: var(--fg); width: 36ch; }
+
+/* Portal layout */
+.ent .portal {
+  position: relative;
+  display: grid; height: 100%;
+  grid-template-columns: 13rem 1fr 23rem;
+  grid-template-rows: auto 1fr 17rem;
+  grid-template-areas: 'header header header' 'menu main feed' 'term term term';
+}
+.ent .header { grid-area: header; display: flex; flex-wrap: wrap; gap: 0.3em 1.6em; align-items: center; padding: 0.45em 1.1em; border-bottom: 1px solid var(--dim); white-space: nowrap; }
+.ent .header .spacer { flex: 1; }
+.ent .menu { grid-area: menu; border-right: 1px solid var(--dim); padding: 0.75em 0; display: flex; flex-direction: column; overflow: auto; }
+.ent .menu-item { background: none; border: none; text-align: left; padding: 0.3em 1.1em; cursor: pointer; color: var(--fg); }
+.ent .menu-item:hover:not(:disabled), .ent .menu-item.active { background: var(--fg); color: var(--bg); }
+.ent .menu-item.active .dim, .ent .menu-item:hover .dim { color: var(--bg); }
+.ent .menu-item:disabled { color: var(--faint); cursor: default; }
+.ent .main { grid-area: main; overflow: auto; padding: 0.9em 1.4em 1.8em; }
+.ent .feed { grid-area: feed; border-left: 1px solid var(--dim); overflow: auto; padding: 0.6em 0.75em; }
+.ent .feed-title { color: var(--dim); margin-bottom: 0.45em; }
+.ent .feed-item { padding: 0.15em 0; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ent .feed-item.read { opacity: 0.6; }
+.ent .feed-item:hover { color: var(--em); }
+
+.ent .terminal { grid-area: term; border-top: 1px solid var(--dim); display: flex; flex-direction: column; min-height: 0; padding: 0.45em 1.1em; }
+.ent .console { flex: 1; overflow: auto; white-space: pre-wrap; }
+.ent .cl-in { color: var(--em); }
+.ent .cl-err { color: var(--danger); }
+.ent .cl-sys { color: var(--dim); }
+.ent .hint { color: var(--dim); padding: 0.15em 0; }
+.ent .prompt { display: flex; gap: 0.6em; align-items: center; border-top: 1px dashed var(--faint); padding-top: 0.3em; }
+.ent .prompt .ps1 { color: var(--em); }
+.ent .prompt input { flex: 1; background: none; border: none; outline: none; caret-color: var(--fg); caret-shape: block; }
+
+.ent .starmap { color: var(--fg); letter-spacing: 1px; overflow-x: auto; }
+.ent .msg-head { display: block; width: 100%; text-align: left; background: none; border: none; cursor: pointer; padding: 0.25em 0; }
+.ent .msg-head:hover { background: var(--faint); }
+.ent .msg-body { white-space: pre-wrap; color: var(--em); padding: 0.45em 0 0.75em 2ch; border-left: 1px solid var(--faint); margin-left: 1ch; }
+
+/* Optional CRT effect: static, CSS only, confined to the window. */
+.ent .crt::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 10;
+  background: repeating-linear-gradient(to bottom, transparent 0, transparent 2px, rgba(0, 0, 0, 0.18) 3px);
+}
+.ent .crt { text-shadow: 0 0 2px var(--term-glow); }
+
+.ent ::-webkit-scrollbar { width: 8px; height: 8px; }
+.ent ::-webkit-scrollbar-thumb { background: var(--faint); }
+
+/* Narrow windows (container query: follows the window, not the browser). */
+@container ent (max-width: 1100px) {
+  .portal { grid-template-columns: 12rem 1fr; grid-template-areas: 'header header' 'menu main' 'term term'; }
+  .feed { display: none; }
+  .header { gap: 0.3em 1.1em; }
+}
+
+/* Top bar tools: time multiplier */
+.ent .tools { display: flex; gap: 1.2em; align-items: center; }
+.ent .timescale { color: var(--dim); display: flex; align-items: center; }
+.ent .timescale b { margin-left: 0.2em; }
+.ent input.scale-input { width: 6ch; margin-left: 0.2em; color: var(--em); text-align: left; }
+
+/* Pinned pages: darker, with an unpin x */
+.ent .menu-sep { color: var(--faint); padding: 0.8em 1.1em 0.2em; }
+.ent .menu-item.pinned { display: flex; align-items: center; padding: 0; color: var(--dim); }
+.ent .menu-item.pinned .pin-open { flex: 1; min-width: 0; background: none; border: none; color: inherit; text-align: left; cursor: pointer; padding: 0.3em 0 0.3em 1.1em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ent .menu-item.pinned .pin-x { background: none; border: none; color: var(--dim); cursor: pointer; padding: 0.3em 0.9em; }
+.ent .menu-item.pinned:hover, .ent .menu-item.pinned.active { background: var(--faint); color: var(--fg); }
+.ent .menu-item.pinned .pin-x:hover { color: var(--danger); }
+.ent .page-out { white-space: pre; overflow-x: auto; }
