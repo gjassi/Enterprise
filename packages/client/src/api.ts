@@ -18,6 +18,8 @@ async function req<T>(path: string, body?: unknown): Promise<T> {
 export const api = {
   state: () => req<GameState>('/api/state'),
   command: (line: string) => req<CommandResult>('/api/command', { line }),
+  /** For pinned pages: the server refuses anything that changes state. */
+  peek: (line: string) => req<CommandResult>('/api/command', { line, readOnly: true }),
   signup: (email: string, password: string) => req<{ ok: true }>('/api/auth/signup', { email, password }),
   login: (email: string, password: string) => req<{ ok: true }>('/api/auth/login', { email, password }),
   logout: () => req<{ ok: true }>('/api/auth/logout', {}),

@@ -1,7 +1,7 @@
 # Enterprise
 
 A single-player, real-time space mining company sim played through a green-on-black terminal portal.
-See the design doc for the vision. This repo is the development prototype covering roadmap milestones **M1 to M4**.
+See the design doc for the vision. This repo is the development prototype covering roadmap milestones **M1 to M4**, currently at **v1.0.1**.
 
 ## Quick start
 
@@ -16,9 +16,14 @@ npm run dev                 # API :4100, worker, and web :5173
 
 Open http://localhost:5173, register, and found a company. Migrations run automatically when the API or worker starts.
 
-## Time scale
+## Time multiplier
 
-`TIME_SCALE` in `.env` is game minutes per real minute. The default `60` makes a 30-minute survey take 30 seconds and a game day 24 real minutes. Set it to `1` for the designed real-time pace. Don't change it while companies are mid-job: durations already scheduled keep their real end times.
+The multiplier is game minutes per real minute. At `30`, a 30-minute survey takes 1 real minute and a game day takes 48 real minutes.
+
+- `TIME_SCALE=30` in `.env` only seeds it. The live value is stored in the database (`dev_settings`), so the API and worker always agree and it survives restarts.
+- With `DEV_TOOLS=true`, change it from the **TIME x** box in the top bar (Enter to apply) or with `timescale <n>` (0.1 to 10000). Without dev tools it is shown read-only.
+- Changing it is safe mid-game: everything due is resolved first, then running jobs, billing, insolvency clocks, extraction cycles and price events are rescaled around "now". Game time never jumps; remaining game time just passes faster or slower.
+- `.env` is read at startup, so restart `npm run dev` after editing it.
 
 ## Layout
 
@@ -61,7 +66,26 @@ finance loan 5000 | finance repay 5000
 fleet buy hauler
 ```
 
-Client-side commands: `clear`, `open <panel>`, `run <starmap|fleet-monitor|market-ticker|ledger>`. Use Up and Down for history, Tab to complete, Alt+1..7 to switch panels, and Esc to focus the prompt.
+### Saved names
+
+```
+save st station-alpha                         # save any text under a name
+save r1 outpost-1,outpost-2                   # fragments work, including inside comma lists
+save go queue haul ship-1 r1 st               # names can use other names
+go                                            # runs: queue haul ship-1 outpost-1,outpost-2 station-alpha
+vars                                          # list names and values (pinnable)
+unsave go
+```
+
+A name is replaced wherever it appears as a whole word or comma-list item; the console shows what you typed, not the expansion. Names are per account and survive bankruptcy. A name can't be a command or subcommand word, a commodity, an existing or future-looking ship/outpost/station/world handle, or an existing saved name.
+
+### Pinned pages
+
+`pin <command>` adds the command's output as a live page under PINNED in the menu (darker green, × to unpin). It re-runs every 2 seconds while open. Only read-only commands can be pinned: `help`, `vars`, `status`, `jobs`, `queue [ship]`, `market [station]`, `finance`, `fleet`, `survey list`, `outpost list`, `messages`, `history`, `timescale`. `unpin <page>` or `unpin *` removes pages; unpinning the open page returns to the page you were on before. Pins are stored in the browser.
+
+### Portal
+
+Client-side commands: `clear`, `open <panel|pinned page>`, `run <starmap|fleet-monitor|market-ticker|ledger>`, `pin`, `unpin`. Use Up and Down for history, Tab to complete (commands, handles and saved names), Alt+1..7 to switch panels, and Esc to focus the prompt. The `−`/`+` buttons in the top bar change text size in six steps; the whole layout scales with it.
 
 ## Tests
 
@@ -84,6 +108,11 @@ All numbers live in `packages/shared/src/balance.ts`.
 | Company names | Free text, or blank for a generated corporate name |
 
 Credit limit: your balance may go negative down to the limit set by your rating (B = -5,000). Player spending stops at the limit. Daily bills can push you past it, which starts a 24-game-hour liquidation clock.
+
+## Ideas held for later
+
+- **Haul automation (not started).** Very barebones and player-customizable: e.g. rules like "when outpost-1 storage > 400, queue haul ship-1 outpost-1 station-alpha". Should build on the existing command layer, haul queues and saved names rather than a separate system.
+- Contracts are deliberately out of scope for now.
 
 ## Not in this prototype
 

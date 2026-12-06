@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import { db, runMigrations } from './db/client.js';
 import { companies } from './db/schema.js';
 import { resolveCompanyNow } from './game/engine.js';
-import { TIME_SCALE } from './game/time.js';
+import { getScale } from './game/time.js';
 
 const TICK_MS = Number(process.env.WORKER_TICK_MS ?? 30_000);
 let stopping = false;
@@ -35,5 +35,5 @@ async function loop() {
 for (const sig of ['SIGINT', 'SIGTERM'] as const) process.on(sig, () => { stopping = true; setTimeout(() => process.exit(0), 200); });
 
 await runMigrations();
-console.log(`[worker] started: tick ${TICK_MS}ms, TIME_SCALE=${TIME_SCALE}`);
+console.log(`[worker] started: tick ${TICK_MS}ms, time scale x${getScale()} (live value is read from the database)`);
 await loop();

@@ -7,6 +7,10 @@ export interface GameState {
   user: { email: string };
   company: CompanyView | null;
   history: HistoryView[];
+  /** Names saved with "save", in creation order. */
+  vars: { name: string; value: string }[];
+  /** True when dev-only controls (time multiplier) may be used. */
+  devTools: boolean;
 }
 
 export interface CompanyView {

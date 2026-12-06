@@ -1,25 +1,28 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import {
-  COMMANDS, COMMODITIES, COSTS, DURATIONS, RATINGS, SHIP_CLASSES, tokenize,
+  COMMANDS, COMMODITIES, COSTS, DURATIONS, RATINGS, SHIP_CLASSES, checkVarName, expandVars, isReadOnly, tokenize,
   type Commodity, type CommandResult, type ShipClass,
 } from '@enterprise/shared';
 import { db, type Tx } from '../db/client.js';
 import {
   companies, companyHistory, deposits, haulQueue, inventory, jobs, ledger, loans, messages, outposts,
-  sales, ships, stations, surveyReports, worlds,
+  sales, ships, stations, surveyReports, userVars, worlds,
 } from '../db/schema.js';
+import { devToolsEnabled, setTimeScale } from '../game/dev.js';
 import { activeCompany, foundCompany, lockCompany, lockUser, resolveCompany } from '../game/engine.js';
 import { GameError } from '../game/errors.js';
 import { cargoText, findHauler, parseRoute, queuedTrips, routeText, startHaul, startNextQueued, validateRoute, type HaulParams, type Launch, type Route } from '../game/hauls.js';
 import { book, dailyCosts, financials, getCompany, openDebt, spend, type Company } from '../game/finance.js';
-import { DAY_MS, fmtCr, fmtGameDuration, gm, TIME_SCALE } from '../game/time.js';
+import { dayMs, fmtCr, fmtGameDuration, gm, getScale, syncScale } from '../game/time.js';
 import {
   currentPrice, dayIndex, depositHandle, findDeposit, findStation, findWorld, getSystem,
   legMinutes, locationDistance, projectStorage, soldToday,
 } from '../game/world.js';
 
 interface Ctx {
+  /** The line as typed, before saved names were expanded. */
+  raw: string;
   tx: Tx;
   userId: number;
   company: Company | null;
@@ -33,7 +36,7 @@ function need(ctx: Ctx): Company {
   return ctx.company;
 }
 
-const eta = (realMs: number) => `${fmtGameDuration(realMs)} game time${TIME_SCALE !== 1 ? ` (~${Math.max(1, Math.round(realMs / 1000))}s real)` : ''}`;
+const eta = (realMs: number) => `${fmtGameDuration(realMs)} game time${getScale() !== 1 ? ` (~${Math.max(1, Math.round(realMs / 1000))}s real)` : ''}`;
 const dispatched = (ship: string, route: Route, l: Launch) =>
   `${ship} dispatched: ${routeText(route)}. Fuel ${fmtCr(l.cost)}. Delivery in ~${eta(gm(l.minutes))}.`;
 const table = (rows: string[][]) => {
@@ -312,7 +315,7 @@ const handlers: Record<string, Handler> = {
     ctx.out.push(
       `Credits ${fmtCr(c.credits)}  Debt ${fmtCr(fin.debt)}  Net worth ${fmtCr(fin.netWorth)}  Rating ${c.rating}`,
       `Daily costs: wages ${fmtCr(costs.wages)}, upkeep ${fmtCr(costs.upkeep)}, interest ${fmtCr(costs.interest)} = ${fmtCr(costs.total)}`,
-      `Next billing in ${eta(c.lastBilledAt.getTime() + DAY_MS - ctx.now.getTime())}`,
+      `Next billing in ${eta(c.lastBilledAt.getTime() + dayMs() - ctx.now.getTime())}`,
       'Recent ledger:',
       ...recent.map((l) => `  ${(l.amount >= 0 ? '+' : '') + l.amount.toLocaleString('en-US')}`.padEnd(14) + l.reason),
     );
@@ -333,6 +336,36 @@ const handlers: Record<string, Handler> = {
     }
     const rows = await ctx.tx.select().from(messages).where(eq(messages.companyId, c.id)).orderBy(desc(messages.id)).limit(10);
     for (const m of rows.reverse()) ctx.out.push(`${m.read ? ' ' : '*'} [${m.kind}] ${m.subject}`);
+  },
+
+  async save(ctx, [name]) {
+    const m = /^\s*save\s+(\S+)\s+(.+?)\s*$/i.exec(ctx.raw);
+    if (!name || !m) throw new GameError('usage: save <name> <text...>   e.g. save run1 haul ship-1 outpost-1,outpost-2 station-alpha');
+    const value = m[2]!;
+    if (value.length > 500) throw new GameError('Saved text is limited to 500 characters.');
+    const existing = await ctx.tx.select({ name: userVars.name }).from(userVars).where(eq(userVars.userId, ctx.userId));
+    const err = checkVarName(name, await entityHandles(ctx), existing.map((v) => v.name));
+    if (err) throw new GameError(err);
+    await ctx.tx.insert(userVars).values({ userId: ctx.userId, name, value });
+    ctx.out.push(`Saved "${name}". Type ${name} anywhere in a command to use it.`);
+  },
+
+  async unsave(ctx, [name]) {
+    if (!name) throw new GameError('usage: unsave <name>');
+    const gone = await ctx.tx.delete(userVars).where(and(eq(userVars.userId, ctx.userId), eq(userVars.name, name))).returning();
+    if (!gone.length) throw new GameError(`Nothing saved as "${name}". See "vars".`);
+    ctx.out.push(`Removed "${name}".`);
+  },
+
+  async vars(ctx) {
+    const rows = await ctx.tx.select().from(userVars).where(eq(userVars.userId, ctx.userId)).orderBy(asc(userVars.createdAt));
+    if (!rows.length) return void ctx.out.push('No saved names. usage: save <name> <text...>');
+    ctx.out.push(...table([['NAME', 'VALUE'], ...rows.map((v) => [v.name, v.value])]));
+  },
+
+  async timescale(ctx) {
+    ctx.out.push(`Time multiplier: x${getScale()} (1 real minute = ${getScale()} game minutes).`);
+    ctx.out.push(devToolsEnabled() ? 'Change it with "timescale <n>" or the box in the top bar.' : 'Fixed in this build (DEV_TOOLS is off).');
   },
 
   async history(ctx) {
@@ -368,6 +401,24 @@ async function sell(ctx: Ctx, c: Company, [commodity, qtyStr, stationHandle]: st
   if (qty < wanted) ctx.out.push(`  ${wanted - Math.min(wanted, inv.qty) > 0 ? 'You held less than requested.' : `Daily cap reached; ${Math.min(wanted, inv.qty) - qty} units remain in your hold.`}`);
 }
 
+async function entityHandles(ctx: Ctx): Promise<string[]> {
+  if (!ctx.company) return [];
+  const c = ctx.company;
+  const sys = await getSystem(ctx.tx, c.id);
+  const [shipRows, outpostRows_, stationRows, worldRows] = await Promise.all([
+    ctx.tx.select({ h: ships.handle }).from(ships).where(eq(ships.companyId, c.id)),
+    ctx.tx.select({ h: outposts.handle }).from(outposts).where(eq(outposts.companyId, c.id)),
+    ctx.tx.select({ h: stations.handle }).from(stations).where(eq(stations.systemId, sys.id)),
+    ctx.tx.select({ h: worlds.name }).from(worlds).where(eq(worlds.systemId, sys.id)),
+  ]);
+  return [...shipRows, ...outpostRows_, ...stationRows, ...worldRows].map((r) => r.h);
+}
+
+export async function loadVars(userId: number): Promise<Record<string, string>> {
+  const rows = await db.select().from(userVars).where(eq(userVars.userId, userId));
+  return Object.fromEntries(rows.map((r) => [r.name, r.value]));
+}
+
 async function outpostRows(tx: Tx, companyId: number) {
   return tx
     .select({ o: outposts, world: worlds.name, idx: deposits.idx, resource: deposits.resource, richness: deposits.trueRichness })
@@ -383,15 +434,30 @@ async function outpostRows(tx: Tx, companyId: number) {
  * everything due, then runs the command in a savepoint so a rule violation
  * rolls back the command but keeps the resolved progress.
  */
-export async function executeCommand(userId: number, line: string): Promise<CommandResult> {
-  const [name, ...args] = tokenize(line.trim());
+export async function executeCommand(userId: number, raw: string, opts: { readOnly?: boolean } = {}): Promise<CommandResult> {
+  raw = raw.trim();
+  const line = expandVars(raw, await loadVars(userId));
+  const [name, ...args] = tokenize(line);
   if (!name) return { ok: true, output: [] };
   const handler = handlers[name.toLowerCase()];
   if (!handler) return { ok: false, output: [`Unknown command "${name}". Type "help".`] };
+  if (opts.readOnly && !isReadOnly(line)) {
+    return { ok: false, output: [`"${raw}" changes things, so it can't be a page. Pin read-only commands like help, vars, status, queue, market or finance.`] };
+  }
+  // Changing the multiplier touches every company, so it runs in its own transaction.
+  if (name.toLowerCase() === 'timescale' && args[0]) {
+    try {
+      const r = await setTimeScale(Number(args[0]));
+      return { ok: true, output: [r.from === r.to ? `Time multiplier already x${r.to}.` : `Time multiplier x${r.from} -> x${r.to}. Running jobs and timers were rescaled; game time carries on from where it was.`] };
+    } catch (err) {
+      if (err instanceof GameError) return { ok: false, output: [err.message] };
+      throw err;
+    }
+  }
   return db.transaction(async (tx) => {
     const now = new Date();
     const company = await prepare(tx, userId, now);
-    const ctx: Ctx = { tx, userId, company, now, out: [] };
+    const ctx: Ctx = { raw, tx, userId, company, now, out: [] };
     try {
       await tx.transaction(async (sp) => handler({ ...ctx, tx: sp }, args));
       return { ok: true, output: ctx.out };
@@ -406,8 +472,13 @@ export async function executeCommand(userId: number, line: string): Promise<Comm
 export async function prepare(tx: Tx, userId: number, now: Date): Promise<Company | null> {
   await lockUser(tx, userId);
   const c = await activeCompany(tx, userId);
-  if (!c) return null;
+  if (!c) {
+    await syncScale(tx);
+    return null;
+  }
   await lockCompany(tx, c.id);
+  // After the lock, so a multiplier change in progress has committed.
+  await syncScale(tx);
   await resolveCompany(tx, c.id, now);
   return activeCompany(tx, userId);
 }

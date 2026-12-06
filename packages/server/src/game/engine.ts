@@ -11,7 +11,7 @@ import {
 } from '../db/schema.js';
 import { book, dailyCosts, financials, getCompany, type Company } from './finance.js';
 import { notify } from './messages.js';
-import { DAY_MS, fmtCr, gm } from './time.js';
+import { dayMs, fmtCr, gm, syncScale } from './time.js';
 import { depositHandle, scheduleDayEvents } from './world.js';
 import { processHaul } from './hauls.js';
 
@@ -36,6 +36,7 @@ export async function activeCompany(tx: Tx, userId: number): Promise<Company | n
 export async function resolveCompanyNow(companyId: number) {
   return db.transaction(async (tx) => {
     await lockCompany(tx, companyId);
+    await syncScale(tx);
     return resolveCompany(tx, companyId, new Date());
   });
 }
@@ -50,7 +51,7 @@ export async function resolveCompany(tx: Tx, companyId: number, now: Date): Prom
   for (; steps < 20_000; steps++) {
     const c = await getCompany(tx, companyId);
     if (c.status !== 'active') return steps;
-    const nextBill = new Date(c.lastBilledAt.getTime() + DAY_MS);
+    const nextBill = new Date(c.lastBilledAt.getTime() + dayMs());
     const [job] = await tx
       .select()
       .from(jobs)

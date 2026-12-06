@@ -6,7 +6,7 @@ import { db, pool, runMigrations } from './db/client.js';
 import { deposits, haulQueue, inventory, jobs, messages, outposts, ships, systems, users, worlds } from './db/schema.js';
 import { executeCommand } from './commands/index.js';
 import { foundCompany, lockCompany, resolveCompany } from './game/engine.js';
-import { DAY_MS } from './game/time.js';
+import { dayMs } from './game/time.js';
 
 let userId = 0;
 after(async () => {
@@ -61,7 +61,7 @@ test('queue haul: starts when free, queues FIFO, removes by number, runs multi-s
 
 
   // Fast-forward: every queued trip runs back to back.
-  const later = new Date(t0.getTime() + DAY_MS / 2);
+  const later = new Date(t0.getTime() + dayMs() / 2);
   await db.transaction(async (tx) => { await lockCompany(tx, c.id); await resolveCompany(tx, c.id, later); });
 
   const remaining = await db.select().from(haulQueue).where(eq(haulQueue.companyId, c.id));

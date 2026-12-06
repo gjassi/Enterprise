@@ -18,13 +18,19 @@ export const COMMANDS: CommandSpec[] = [
   { name: 'jobs', usage: 'jobs', summary: 'Running jobs and their ETAs.' },
   { name: 'messages', usage: 'messages [read]', summary: 'Show inbox, or mark all read.' },
   { name: 'history', usage: 'history', summary: 'Your past companies.' },
+  { name: 'save', usage: 'save <name> <text...>', summary: 'Save a line or fragment under a name. Typing the name anywhere uses the saved text.' },
+  { name: 'unsave', usage: 'unsave <name>', summary: 'Delete a saved name.' },
+  { name: 'vars', usage: 'vars', summary: 'List your saved names and their values.' },
+  { name: 'timescale', usage: 'timescale [multiplier]', summary: 'Show the game speed, or change it (dev builds only).' },
 ];
 
 /** Commands handled entirely in the browser. */
 export const CLIENT_COMMANDS: CommandSpec[] = [
   { name: 'clear', usage: 'clear', summary: 'Clear the console.' },
   { name: 'run', usage: 'run <starmap|fleet-monitor|market-ticker|ledger>', summary: 'Launch a portal application.' },
-  { name: 'open', usage: 'open <overview|fleet|sites|survey|market|finance|messages>', summary: 'Switch panel.' },
+  { name: 'open', usage: 'open <overview|fleet|sites|survey|market|finance|messages|page>', summary: 'Switch panel or pinned page.' },
+  { name: 'pin', usage: 'pin <read-only command>', summary: 'Pin a command\'s output as a live page in the menu, e.g. "pin help", "pin queue ship-1".' },
+  { name: 'unpin', usage: 'unpin <page> | unpin *', summary: 'Remove a pinned page, or all of them.' },
 ];
 
 export function tokenize(line: string): string[] {

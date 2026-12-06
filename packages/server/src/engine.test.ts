@@ -9,7 +9,7 @@ import { db, pool, runMigrations } from './db/client.js';
 import { companies, companyHistory, jobs, users } from './db/schema.js';
 import { activeCompany, foundCompany, lockCompany, resolveCompany } from './game/engine.js';
 import { spend } from './game/finance.js';
-import { DAY_MS } from './game/time.js';
+import { dayMs } from './game/time.js';
 
 const email = `test-${Date.now()}@enterprise.test`;
 let userId = 0;
@@ -32,7 +32,7 @@ test('a company that cannot pay its bills goes bankrupt, and the user can start 
   await db.transaction((tx) => spend(tx, company.id, 29_900, 'Ill-advised yacht', t0));
 
   // One day of bills pushes us past the limit: overdraft starts.
-  const day1 = new Date(t0.getTime() + DAY_MS + 1);
+  const day1 = new Date(t0.getTime() + dayMs() + 1);
   await db.transaction(async (tx) => { await lockCompany(tx, company.id); await resolveCompany(tx, company.id, day1); });
   let c = (await db.select().from(companies).where(eq(companies.id, company.id)))[0]!;
   assert.equal(c.status, 'active');
@@ -40,7 +40,7 @@ test('a company that cannot pay its bills goes bankrupt, and the user can start 
   assert.ok(c.insolventSince, 'insolvency clock should be running');
 
   // 24 game hours later with no recovery: liquidation.
-  const day3 = new Date(t0.getTime() + 3 * DAY_MS);
+  const day3 = new Date(t0.getTime() + 3 * dayMs());
   await db.transaction(async (tx) => { await lockCompany(tx, company.id); await resolveCompany(tx, company.id, day3); });
   c = (await db.select().from(companies).where(eq(companies.id, company.id)))[0]!;
   assert.equal(c.status, 'bankrupt');

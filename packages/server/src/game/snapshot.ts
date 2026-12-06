@@ -3,11 +3,12 @@ import { OUTPOST, RATINGS, SHIP_CLASSES, INSOLVENCY_GRACE_MINUTES, type Commodit
 import type { Tx } from '../db/client.js';
 import {
   companyHistory, deposits, inventory, jobs, ledger, loans, messages, outposts, priceEntries,
-  ships, stations, surveyReports, users, worlds,
+  ships, stations, surveyReports, userVars, users, worlds,
 } from '../db/schema.js';
 import { dailyCosts, financials, type Company } from './finance.js';
 import type { HaulParams } from './hauls.js';
-import { DAY_MS, TIME_SCALE, gm } from './time.js';
+import { devToolsEnabled } from './dev.js';
+import { dayMs, getScale, gm } from './time.js';
 import { currentPrice, depositHandle, getSystem, projectStorage, soldToday, yieldPerCycle } from './world.js';
 
 export async function buildState(tx: Tx, userId: number, company: Company | null, now: Date): Promise<GameState> {
@@ -15,9 +16,11 @@ export async function buildState(tx: Tx, userId: number, company: Company | null
   const history = await tx.select().from(companyHistory).where(eq(companyHistory.userId, userId)).orderBy(desc(companyHistory.endedAt));
   return {
     serverNow: now.getTime(),
-    timeScale: TIME_SCALE,
+    timeScale: getScale(),
     user: { email: user!.email },
     company: company ? await companyView(tx, company, now) : null,
+    vars: (await tx.select().from(userVars).where(eq(userVars.userId, userId)).orderBy(asc(userVars.createdAt))).map((v) => ({ name: v.name, value: v.value })),
+    devTools: devToolsEnabled(),
     history: history.map((h) => ({
       companyName: h.companyName, foundedAt: h.foundedAt.getTime(), endedAt: h.endedAt.getTime(), peakNetWorth: h.peakNetWorth, cause: h.cause,
     })),
@@ -84,7 +87,7 @@ async function companyView(tx: Tx, c: Company, now: Date): Promise<CompanyView> 
     });
   }
 
-  const cyclesPerDay = DAY_MS / gm(OUTPOST.cycleMinutes);
+  const cyclesPerDay = dayMs() / gm(OUTPOST.cycleMinutes);
   const shipRows = await tx.select().from(ships).where(eq(ships.companyId, c.id)).orderBy(asc(ships.id));
   const jobRows = await tx.select().from(jobs).where(and(eq(jobs.companyId, c.id), eq(jobs.status, 'running'))).orderBy(asc(jobs.endAt));
   const loanRows = await tx.select().from(loans).where(and(eq(loans.companyId, c.id), eq(loans.status, 'open')));
@@ -126,7 +129,7 @@ async function companyView(tx: Tx, c: Company, now: Date): Promise<CompanyView> 
     ledger: ledgerRows.map((l) => ({ amount: l.amount, reason: l.reason, at: l.at.getTime() })),
     messages: messageRows.map((m) => ({ id: m.id, kind: m.kind, subject: m.subject, body: m.body, read: m.read, at: m.at.getTime() })),
     dailyCosts: await dailyCosts(tx, c.id),
-    nextBillingAt: c.lastBilledAt.getTime() + DAY_MS,
+    nextBillingAt: c.lastBilledAt.getTime() + dayMs(),
   };
 }
 

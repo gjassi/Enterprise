@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api } from './api';
+import { VERSION } from './Portal';
 
 const BANNER = String.raw`
  _____ _   _ _____ _____ ____  ____  ____  ___ ____  _____
@@ -32,7 +33,7 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
   return (
     <div className="login">
       <pre className="banner">{BANNER}</pre>
-      <p className="dim">INTERSTELLAR RESOURCE CONSORTIUM · TERMINAL ACCESS v1.0</p>
+      <p className="dim">INTERSTELLAR RESOURCE CONSORTIUM · TERMINAL ACCESS {VERSION}</p>
       <form onSubmit={submit} className="box login-box">
         <span className="box-title">{mode === 'login' ? 'OPERATOR LOGIN' : 'NEW OPERATOR REGISTRATION'}</span>
         <label>

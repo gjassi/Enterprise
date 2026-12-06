@@ -4,7 +4,7 @@ import { db, runMigrations } from './db/client.js';
 import { AuthError, SESSION_COOKIE, login, logout, signup, userFromToken } from './auth.js';
 import { executeCommand, prepare } from './commands/index.js';
 import { buildState } from './game/snapshot.js';
-import { TIME_SCALE } from './game/time.js';
+import { getScale } from './game/time.js';
 
 const app = Fastify({ logger: { level: 'info' }, disableRequestLogging: true });
 await app.register(cookie);
@@ -64,14 +64,15 @@ app.get('/api/state', async (req, reply) => {
   });
 });
 
-app.post<{ Body: { line?: string } }>('/api/command', async (req, reply) => {
+/** readOnly: used by pinned pages; refuses any command that would change state. */
+app.post<{ Body: { line?: string; readOnly?: boolean } }>('/api/command', async (req, reply) => {
   const userId = await requireUser(req, reply);
   if (!userId) return;
-  const line = String(req.body?.line ?? '').slice(0, 500);
-  return executeCommand(userId, line);
+  const line = String(req.body?.line ?? '').slice(0, 600);
+  return executeCommand(userId, line, { readOnly: req.body?.readOnly === true });
 });
 
 await runMigrations();
 const port = Number(process.env.API_PORT ?? 4100);
 await app.listen({ port, host: '127.0.0.1' });
-app.log.info(`Enterprise API on :${port}, TIME_SCALE=${TIME_SCALE}`);
+app.log.info(`Enterprise API on :${port}, time scale x${getScale()} (live value is read from the database)`);

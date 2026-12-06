@@ -132,28 +132,6 @@ export function Sites({ c, run }: PanelProps) {
   const deposits = c.worlds.flatMap((w) => w.deposits.map((d) => ({ ...d, world: w })));
   return (
     <div className="stack">
-      <Box title="SURVEYED DEPOSITS">
-        {deposits.length ? (
-          <table>
-            <thead><tr><th>DEPOSIT</th><th>RESOURCE</th><th>EST. RICHNESS</th><th>HAZARD</th><th>STATUS</th><th></th></tr></thead>
-            <tbody>
-              {deposits.map((d) => (
-                <tr key={d.handle}>
-                  <td className="em">{d.handle}</td>
-                  <td>{d.resource ? COMMODITIES[d.resource].name : '?'}</td>
-                  <td>~{d.estimate?.toFixed(2)} <span className="dim">±{Math.round((d.margin ?? 0) * 100)}%</span></td>
-                  <td>{d.world.hazard}/5</td>
-                  <td>{d.outpost ?? (d.claimed ? 'claimed' : 'open')}</td>
-                  <td>
-                    {!d.claimed && <Btn onClick={() => run(`claim ${d.handle}`)}>CLAIM {cr(COSTS.claimFee)}</Btn>}
-                    {d.claimed && !d.outpost && <Btn onClick={() => run(`outpost build ${d.handle}`)}>BUILD {cr(COSTS.outpostBuild)}</Btn>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        ) : <p className="dim">No scan reports yet. Send a probe from the Survey panel.</p>}
-      </Box>
       <Box title="OUTPOSTS" actions={<span className="dim">hauler: {hauler ? hauler.handle : 'all busy'}</span>}>
         {c.outposts.length ? (
           <table>
@@ -178,6 +156,28 @@ export function Sites({ c, run }: PanelProps) {
             </tbody>
           </table>
         ) : <p className="dim">No outposts yet.</p>}
+      </Box>
+      <Box title="SURVEYED DEPOSITS">
+        {deposits.length ? (
+          <table>
+            <thead><tr><th>DEPOSIT</th><th>RESOURCE</th><th>EST. RICHNESS</th><th>HAZARD</th><th>STATUS</th><th></th></tr></thead>
+            <tbody>
+              {deposits.map((d) => (
+                <tr key={d.handle}>
+                  <td className="em">{d.handle}</td>
+                  <td>{d.resource ? COMMODITIES[d.resource].name : '?'}</td>
+                  <td>~{d.estimate?.toFixed(2)} <span className="dim">±{Math.round((d.margin ?? 0) * 100)}%</span></td>
+                  <td>{d.world.hazard}/5</td>
+                  <td>{d.outpost ?? (d.claimed ? 'claimed' : 'open')}</td>
+                  <td>
+                    {!d.claimed && <Btn onClick={() => run(`claim ${d.handle}`)}>CLAIM {cr(COSTS.claimFee)}</Btn>}
+                    {d.claimed && !d.outpost && <Btn onClick={() => run(`outpost build ${d.handle}`)}>BUILD {cr(COSTS.outpostBuild)}</Btn>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : <p className="dim">No scan reports yet. Send a probe from the Survey panel.</p>}
       </Box>
     </div>
   );

@@ -3,7 +3,7 @@ import { DURATIONS, MARKET, OUTPOST, Rng, hashSeed, COMMODITIES, type Commodity 
 import type { Tx } from '../db/client.js';
 import { deposits, outposts, priceEntries, priceEvents, sales, stations, systems, worlds } from '../db/schema.js';
 import { GameError } from './errors.js';
-import { DAY_MS, gm } from './time.js';
+import { dayMs, gm } from './time.js';
 import type { Company } from './finance.js';
 import { notify } from './messages.js';
 
@@ -90,7 +90,7 @@ export function projectStorage(o: typeof outposts.$inferSelect, richness: number
   };
 }
 
-export const dayIndex = (c: Company, at: Date) => Math.floor((at.getTime() - c.foundedAt.getTime()) / DAY_MS);
+export const dayIndex = (c: Company, at: Date) => Math.floor((at.getTime() - c.foundedAt.getTime()) / dayMs());
 
 export async function currentPrice(tx: Tx, stationId: number, commodity: string, at: Date) {
   const [entry] = await tx.select().from(priceEntries).where(and(eq(priceEntries.stationId, stationId), eq(priceEntries.commodity, commodity)));

@@ -227,3 +227,21 @@ export const companyHistory = pgTable('company_history', {
   cause: text('cause').notNull(),
 });
 
+
+/** Dev-tunable global settings shared by API and worker (e.g. time_scale). */
+export const devSettings = pgTable('dev_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});
+
+/** Lines saved with "save <name> ..." and expanded wherever the name appears. */
+export const userVars = pgTable(
+  'user_vars',
+  {
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    value: text('value').notNull(),
+    createdAt: ts('created_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.name] })],
+);
