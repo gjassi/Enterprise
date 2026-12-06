@@ -4,7 +4,7 @@ import { CLIENT_COMMANDS, COMMANDS, tokenize } from './commands.js';
 /** Words that can never be variable names: anything in the command reference. */
 export const SUBCOMMAND_WORDS = [
   'send', 'list', 'build', 'buy', 'sell', 'all', 'loan', 'repay', 'read', 'found', 'haul', 'remove', 'rm', 'clear',
-  'hauler', 'probe', 'overview', 'fleet', 'sites', 'survey', 'market', 'finance', 'messages',
+  'hauler', 'probe', 'dissolve', 'confirm', 'overview', 'fleet', 'sites', 'survey', 'market', 'finance', 'messages',
   'starmap', 'fleet-monitor', 'market-ticker', 'ledger', '*',
 ];
 

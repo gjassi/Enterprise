@@ -44,6 +44,10 @@ input, button { font: inherit; color: inherit; }
 
 .btn { background: none; border: none; color: var(--fg); cursor: pointer; padding: 0 2px; white-space: nowrap; }
 .btn:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
+.btn.warn { color: var(--warn); }
+.btn.warn:hover:not(:disabled) { background: var(--warn); color: var(--bg); }
+.btn.danger { color: var(--danger); animation: blink 1s steps(1) infinite; }
+.btn.danger:hover { background: var(--danger); color: var(--bg); animation: none; }
 .btn:disabled { color: var(--faint); cursor: not-allowed; }
 .btn.link { color: var(--dim); }
 .btn.link:hover { color: var(--bg); }

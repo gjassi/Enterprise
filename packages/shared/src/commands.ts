@@ -6,7 +6,7 @@ export const COMMANDS: CommandSpec[] = [
   { name: 'help', usage: 'help [command]', summary: 'List commands or show usage.' },
   { name: 'ping', usage: 'ping', summary: 'No-op. Confirms the command layer is listening.' },
   { name: 'status', usage: 'status', summary: 'Company summary.' },
-  { name: 'company', usage: 'company found [name]', summary: 'Found a new company (when you have none).' },
+  { name: 'company', usage: 'company found [name] | company dissolve [confirm]', summary: 'Found a new company, or close yours for good to start over.' },
   { name: 'survey', usage: 'survey send <probe> <world> | survey list', summary: 'Send a probe to scan a world, or list scan reports.' },
   { name: 'claim', usage: 'claim <world>/deposit-<n>', summary: 'Licence a surveyed deposit.' },
   { name: 'outpost', usage: 'outpost build <world>/deposit-<n> | outpost list', summary: 'Build a mining outpost on a claimed deposit.' },

@@ -11,7 +11,7 @@ type Panel = (typeof PANELS)[number];
 const APPS: Record<string, Panel> = { starmap: 'survey', 'fleet-monitor': 'fleet', 'market-ticker': 'market', ledger: 'finance' };
 const SUBCOMMANDS: Record<string, string[]> = {
   survey: ['send', 'list'], outpost: ['build', 'list'], fleet: ['list', 'buy', 'hauler', 'probe'], market: ['sell', 'all'],
-  queue: ['haul', 'remove', 'clear'], finance: ['loan', 'repay'], messages: ['read'], company: ['found'],
+  queue: ['haul', 'remove', 'clear'], finance: ['loan', 'repay'], messages: ['read'], company: ['found', 'dissolve'], dissolve: ['confirm'],
   run: Object.keys(APPS), open: [...PANELS],
 };
 /** Root font sizes in px for the A-/A+ buttons. Everything is sized in rem/em. */

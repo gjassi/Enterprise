@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { COMMODITIES, COSTS, SHIP_CLASSES, type CompanyView, type GameState } from '@enterprise/shared';
 import { Box, Btn, bar, cr, gameDur, realDur } from './ui';
 
@@ -28,6 +28,19 @@ function JobList({ c, now, scale }: Omit<PanelProps, 'run'>) {
   );
 }
 
+/** Two clicks: the first prints what would be lost, the second (within 8 s) confirms. */
+function DissolveButton({ run }: { run: (cmd: string) => void }) {
+  const [armed, setArmed] = useState(false);
+  useEffect(() => {
+    if (!armed) return;
+    const t = setTimeout(() => setArmed(false), 8000);
+    return () => clearTimeout(t);
+  }, [armed]);
+  return armed
+    ? <Btn kind="danger" onClick={() => { setArmed(false); run('company dissolve confirm'); }}>CONFIRM DISSOLVE</Btn>
+    : <Btn kind="warn" onClick={() => { setArmed(true); run('company dissolve'); }} title="Close this company for good and start over">DISSOLVE</Btn>;
+}
+
 export function Overview({ c, now, scale, run }: PanelProps) {
   const unread = c.messages.filter((m) => !m.read);
   return (
@@ -38,7 +51,7 @@ export function Overview({ c, now, scale, run }: PanelProps) {
           <p>Liquidation in <span className="em">{eta(c.insolvencyDeadline, now, scale)}</span> unless restored. Sell cargo or draw a loan.</p>
         </Box>
       )}
-      <Box title="COMPANY">
+      <Box title="COMPANY" actions={<DissolveButton run={run} />}>
         <table>
           <tbody>
             <tr><td>Name</td><td className="em">{c.name}</td><td>System</td><td className="em">{c.systemName}</td></tr>

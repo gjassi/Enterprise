@@ -64,7 +64,11 @@ queue remove ship-1 2    # drop trip #2;  queue clear ship-1 drops them all
 market sell <commodity> all station-alpha
 finance loan 5000 | finance repay 5000
 fleet buy hauler
+company dissolve            # shows what you'd lose; nothing happens yet
+company dissolve confirm    # closes the company for good; then: company found [name]
 ```
+
+Dissolving records the company in your history ("Hall of failures") with cause "Voluntarily dissolved", keeps your saved names, and lets you found a new company with a fresh star system straight away. The Overview panel has a two-click DISSOLVE button for the same thing.
 
 ### Saved names
 

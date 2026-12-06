@@ -10,7 +10,7 @@ export function Box({ title, children, className = '', actions }: { title: strin
   );
 }
 
-export function Btn({ onClick, children, disabled, title, kind }: { onClick: () => void; children: ReactNode; disabled?: boolean; title?: string; kind?: 'warn' }) {
+export function Btn({ onClick, children, disabled, title, kind }: { onClick: () => void; children: ReactNode; disabled?: boolean; title?: string; kind?: 'warn' | 'danger' }) {
   return (
     <button className={`btn ${kind ?? ''}`} onClick={onClick} disabled={disabled} title={title}>
       [{children}]

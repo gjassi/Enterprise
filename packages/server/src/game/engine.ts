@@ -156,16 +156,27 @@ async function checkSolvency(tx: Tx, companyId: number, at: Date): Promise<boole
 }
 
 async function bankrupt(tx: Tx, c: Company, at: Date, cause: string) {
+  await closeCompany(tx, c, at, cause, 'bankrupt');
+  await notify(tx, c.id, 'danger', 'COMPANY DISSOLVED',
+    `${c.name} has been liquidated. Assets have been seized and sold at auction. Thank you for your service to the economy.`, at);
+}
+
+/** Close a company by choice. Its record goes to company history like a bankruptcy. */
+export async function dissolveCompany(tx: Tx, c: Company, at: Date) {
+  await closeCompany(tx, c, at, 'Voluntarily dissolved by its founder.', 'dissolved');
+  await notify(tx, c.id, 'memo', 'Company dissolved',
+    `${c.name} has been wound up at the founder's request. The Bureau of Fiscal Optimism wishes you luck with your next venture.`, at);
+}
+
+async function closeCompany(tx: Tx, c: Company, at: Date, cause: string, status: 'bankrupt' | 'dissolved') {
   const fin = await financials(tx, c);
-  await tx.update(companies).set({ status: 'bankrupt', endedAt: at }).where(eq(companies.id, c.id));
+  await tx.update(companies).set({ status, endedAt: at }).where(eq(companies.id, c.id));
   await tx.update(jobs).set({ status: 'failed', result: { error: 'company dissolved' } }).where(and(eq(jobs.companyId, c.id), eq(jobs.status, 'running')));
   await tx.delete(haulQueue).where(eq(haulQueue.companyId, c.id));
   await tx.insert(companyHistory).values({
     userId: c.userId, companyName: c.name, foundedAt: c.foundedAt, endedAt: at,
     peakNetWorth: Math.max(c.peakNetWorth, fin.netWorth), cause,
   });
-  await notify(tx, c.id, 'danger', 'COMPANY DISSOLVED',
-    `${c.name} has been liquidated. Assets have been seized and sold at auction. Thank you for your service to the economy.`, at);
 }
 
 /** Found a company: generate its system, give it a ship, a probe and a loan. */

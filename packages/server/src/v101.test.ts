@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { and, eq } from 'drizzle-orm';
 import { expandVars, isReadOnly, checkVarName } from '@enterprise/shared';
 import { db, pool, runMigrations } from './db/client.js';
-import { companies, jobs, users } from './db/schema.js';
+import { companies, companyHistory, haulQueue, jobs, userVars, users } from './db/schema.js';
 import { executeCommand } from './commands/index.js';
 import { setTimeScale } from './game/dev.js';
 import { getScale } from './game/time.js';
@@ -103,3 +103,31 @@ async function firstWorld(companyId: number) {
     'select w.name from worlds w join systems s on s.id = w.system_id where s.company_id = $1 order by w.distance limit 1', [companyId]);
   return r.rows[0].name as string;
 }
+
+test('dissolve asks first, then closes the company and allows a fresh start', async () => {
+  const [c] = await db.select().from(companies).where(and(eq(companies.userId, userId), eq(companies.status, 'active')));
+  assert.ok(c);
+
+  const warn = await cmd('company dissolve');
+  assert.ok(warn.ok);
+  assert.match(warn.text, /cannot be undone[\s\S]*company dissolve confirm/);
+  let [still] = await db.select().from(companies).where(eq(companies.id, c.id));
+  assert.equal(still!.status, 'active', 'warning alone changes nothing');
+
+  await cmd('queue haul ship-1 outpost-1 station-alpha'); // may fail (no outpost); queue must end empty either way
+  const done = await cmd('company dissolve confirm');
+  assert.ok(done.ok, done.text);
+  [still] = await db.select().from(companies).where(eq(companies.id, c.id));
+  assert.equal(still!.status, 'dissolved');
+  const running = await db.select().from(jobs).where(and(eq(jobs.companyId, c.id), eq(jobs.status, 'running')));
+  assert.equal(running.length, 0, 'running jobs cancelled');
+  assert.equal((await db.select().from(haulQueue).where(eq(haulQueue.companyId, c.id))).length, 0);
+  const hist = await db.select().from(companyHistory).where(eq(companyHistory.userId, userId));
+  assert.ok(hist.some((h) => h.companyName === 'Var Testing Co' && /Voluntarily dissolved/.test(h.cause)));
+  assert.ok((await db.select().from(userVars).where(eq(userVars.userId, userId))).length > 0, 'saved names kept');
+
+  assert.equal((await cmd('company dissolve')).ok, false, 'nothing left to dissolve');
+  const fresh = await cmd('company found Second Wind Ltd');
+  assert.ok(fresh.ok, fresh.text);
+  assert.match((await cmd('status')).text, /Second Wind Ltd/);
+});

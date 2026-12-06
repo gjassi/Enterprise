@@ -10,7 +10,7 @@ import {
   sales, ships, stations, surveyReports, userVars, worlds,
 } from '../db/schema.js';
 import { devToolsEnabled, setTimeScale } from '../game/dev.js';
-import { activeCompany, foundCompany, lockCompany, lockUser, resolveCompany } from '../game/engine.js';
+import { activeCompany, dissolveCompany, foundCompany, lockCompany, lockUser, resolveCompany } from '../game/engine.js';
 import { GameError } from '../game/errors.js';
 import { cargoText, findHauler, parseRoute, queuedTrips, routeText, startHaul, startNextQueued, validateRoute, type HaulParams, type Launch, type Route } from '../game/hauls.js';
 import { book, dailyCosts, financials, getCompany, openDebt, spend, type Company } from '../game/finance.js';
@@ -76,7 +76,26 @@ const handlers: Record<string, Handler> = {
   },
 
   async company(ctx, [sub, ...rest]) {
-    if (sub !== 'found') throw new GameError('usage: company found [name]');
+    if (sub === 'dissolve') {
+      const c = need(ctx);
+      if (rest[0] !== 'confirm') {
+        const fin = await financials(ctx.tx, c);
+        const running = await ctx.tx.select().from(jobs).where(and(eq(jobs.companyId, c.id), eq(jobs.status, 'running')));
+        ctx.out.push(
+          `!! This permanently closes ${c.name}. It cannot be undone.`,
+          `   Credits ${fmtCr(c.credits)}, debt ${fmtCr(fin.debt)}, net worth ${fmtCr(fin.netWorth)}, ${running.length} running job(s).`,
+          '   Ships, outposts, cargo, claims, queues and the star system are all lost. The company goes into your history.',
+          '   Your saved names (vars) are kept. You can found a new company straight away.',
+          '   To proceed: company dissolve confirm',
+        );
+        return;
+      }
+      await dissolveCompany(ctx.tx, c, ctx.now);
+      ctx.company = null;
+      ctx.out.push(`${c.name} has been dissolved. Found a new one with "company found [name]".`);
+      return;
+    }
+    if (sub !== 'found') throw new GameError('usage: company found [name] | company dissolve [confirm]');
     if (ctx.company) throw new GameError(`You already run ${ctx.company.name}. One company at a time, per Regulation 7(b).`);
     const c = await foundCompany(ctx.tx, ctx.userId, rest.join(' '), ctx.now);
     ctx.company = c;

@@ -24,7 +24,8 @@ export const companies = pgTable(
     seed: integer('seed').notNull(),
     credits: integer('credits').notNull(),
     rating: text('rating').notNull().$type<'A' | 'B' | 'C' | 'D'>(),
-    status: text('status').notNull().$type<'active' | 'bankrupt'>().default('active'),
+    /** dissolved = closed voluntarily by the founder. */
+    status: text('status').notNull().$type<'active' | 'bankrupt' | 'dissolved'>().default('active'),
     foundedAt: ts('founded_at').notNull(),
     lastBilledAt: ts('last_billed_at').notNull(),
     insolventSince: ts('insolvent_since'),
