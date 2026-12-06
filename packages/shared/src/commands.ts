@@ -31,6 +31,7 @@ export const CLIENT_COMMANDS: CommandSpec[] = [
   { name: 'open', usage: 'open <overview|fleet|sites|survey|market|finance|messages|page>', summary: 'Switch panel or pinned page.' },
   { name: 'pin', usage: 'pin <read-only command>', summary: 'Pin a command\'s output as a live page in the menu, e.g. "pin help", "pin queue ship-1".' },
   { name: 'unpin', usage: 'unpin <page> | unpin *', summary: 'Remove a pinned page, or all of them.' },
+  { name: 'exit', usage: 'exit | exit confirm', summary: 'Preview, then close the Enterprise Terminal window (you stay logged in).' },
 ];
 
 export function tokenize(line: string): string[] {

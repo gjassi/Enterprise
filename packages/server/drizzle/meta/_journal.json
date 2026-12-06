@@ -29,6 +29,13 @@
       "when": 1796546981296,
       "tag": "0003_settings_and_vars",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796590853591,
+      "tag": "0004_os_state",
+      "breakpoints": true
     }
   ]
 }
