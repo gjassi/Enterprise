@@ -3,7 +3,7 @@
  * with sanitizeOsState so a bad or stale payload can never break the desktop.
  */
 
-export const APP_IDS = ['enterprise', 'settings'] as const;
+export const APP_IDS = ['enterprise', 'settings', 'browser'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 export const THEMES = ['default', 'beige', 'scifi'] as const;
@@ -58,7 +58,7 @@ export const DEFAULT_OS_STATE: OsState = {
   uiScale: 1,
   wallpaper: 'horizon',
   wallpaperAt: null,
-  icons: { enterprise: { col: 0, row: 0 }, settings: { col: 0, row: 1 } },
+  icons: { enterprise: { col: 0, row: 0 }, settings: { col: 0, row: 1 }, browser: { col: 0, row: 2 } },
   pinned: ['enterprise', 'settings'],
   windows: { enterprise: { rect: null, open: true, minimized: false, maximized: false } },
   zOrder: ['enterprise'],

@@ -5,6 +5,7 @@ import './os/themes.css';
 import './os/wallpapers.css';
 import './os/os.css';
 import './enterprise/enterprise.css';
+import './browser/browser.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

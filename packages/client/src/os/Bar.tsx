@@ -4,16 +4,18 @@ import { APP_IDS, type AppId } from '@enterprise/shared';
 import { APPS } from './apps';
 import { useDocumentVisible } from './fullscreen';
 import {
-  closeApp, countRender, gameClock, openApp, openMenu, os, pinApp, setPinned, toggleFromBar, topVisible, unpinApp, useStore,
+  closeApp, countRender, gameClock, isAvailable, openApp, openMenu, os, pinApp, setPinned, toggleFromBar, topVisible, unpinApp, useAvailable, useStore,
 } from './store';
 import { gameClock as formatClock } from '../enterprise/ui';
 
 export const Bar = memo(function Bar() {
   countRender('bar');
-  const pinned = useStore(os, (s) => s.pinned);
+  const allPinned = useStore(os, (s) => s.pinned);
   const windows = useStore(os, (s) => s.windows);
   const focused = useStore(os, topVisible);
-  const openUnpinned = APP_IDS.filter((id) => windows[id]?.open && !pinned.includes(id));
+  const available = useAvailable();
+  const pinned = allPinned.filter(available);
+  const openUnpinned = APP_IDS.filter((id) => available(id) && windows[id]?.open && !pinned.includes(id));
   const listRef = useRef<HTMLDivElement>(null);
 
   /** Drag-to-reorder: siblings slide via inline transforms; order commits once on release. */
@@ -58,7 +60,7 @@ export const Bar = memo(function Bar() {
       order.splice(to, 0, ...order.splice(from, 1));
       // Commit synchronously, then drop the temporary transforms without animating.
       items.forEach((n) => { n.style.transition = 'none'; });
-      flushSync(() => setPinned(order));
+      flushSync(() => setPinned([...order, ...allPinned.filter((p) => !isAvailable(p))]));
       items.forEach((n) => { n.style.transform = ''; n.classList.remove('dragging'); });
       requestAnimationFrame(() => items.forEach((n) => { n.style.transition = ''; }));
     };

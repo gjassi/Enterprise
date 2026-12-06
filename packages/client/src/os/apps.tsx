@@ -3,6 +3,7 @@ import type { AppId } from '@enterprise/shared';
 import { registerSizing } from './store';
 import { EnterpriseApp } from '../enterprise/EnterpriseApp';
 import { Settings } from './Settings';
+import { BrowserApp } from '../browser/BrowserApp';
 
 /** What every app receives from its window. */
 export interface AppProps {
@@ -34,6 +35,15 @@ const SettingsIcon = () => (
   </svg>
 );
 
+const NavigatorIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <circle cx="12" cy="12" r="8.5" />
+    <ellipse cx="12" cy="12" rx="3.6" ry="8.5" />
+    <path d="M3.5 12h17" />
+    <path d="M2 8.5c6-3 14-3 20 0" strokeWidth="1.4" opacity="0.7" />
+  </svg>
+);
+
 export const APPS: Record<AppId, AppDef> = {
   enterprise: {
     id: 'enterprise',
@@ -52,6 +62,15 @@ export const APPS: Record<AppId, AppDef> = {
     component: Settings,
     defaultSize: { w: 720, h: 540 },
     minSize: { w: 460, h: 320 },
+  },
+  browser: {
+    id: 'browser',
+    title: 'COSMOS Navigator',
+    label: 'COSMOS\nNavigator',
+    Icon: NavigatorIcon,
+    component: BrowserApp,
+    defaultSize: { w: 1180, h: 760 },
+    minSize: { w: 480, h: 320 },
   },
 };
 

@@ -5,7 +5,7 @@ import { Boot } from './Boot';
 import { Desktop, Wallpaper } from './Desktop';
 import { SessionContext, type Session } from './session';
 import {
-  cachedLook, fitRect, flushOsState, gameClock, os, setGameClock, startPersistence, stopPersistence, useStore,
+  cachedLook, features, fitRect, flushOsState, gameClock, os, setGameClock, startPersistence, stopPersistence, useStore,
 } from './store';
 import { useDocumentVisible } from './fullscreen';
 import './apps';
@@ -16,6 +16,7 @@ export interface Me {
   timeScale: number;
   serverNow: number;
   devTools: boolean;
+  features?: { browser: boolean };
 }
 
 async function fetchMe(): Promise<Me | null> {
@@ -61,6 +62,7 @@ export function Cos9() {
   const enterDesktop = useCallback(async () => {
     const [who, state] = await Promise.all([fetchMe(), fetchOsState()]);
     if (!who) return setMe(null);
+    features.set({ browser: !!who.features?.browser });
     startPersistence(fitWindows(state));
     setGameClock(who);
     setMe(who);

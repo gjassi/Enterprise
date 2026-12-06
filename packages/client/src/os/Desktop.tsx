@@ -7,7 +7,7 @@ import { ErrorBoundary } from './ErrorBoundary';
 import { enterFullscreen, exitFullscreen, isFullscreen, useDocumentVisible } from './fullscreen';
 import {
   closeApp, closeMenu, countRender, deskSize, fitRect, focusApp, moveIcon, openApp, openMenu, os, pinApp,
-  promptFocus, remPx, selectIcon, topVisible, ui, unpinApp, useStore,
+  promptFocus, remPx, selectIcon, useAvailable, topVisible, ui, unpinApp, useStore,
 } from './store';
 import { WindowFrame } from './WindowFrame';
 
@@ -85,6 +85,7 @@ function Windows() {
   const zOrder = useStore(os, (s) => s.zOrder);
   const focused = useStore(os, topVisible);
   const docVisible = useDocumentVisible();
+  const available = useAvailable();
 
   // A maximized window covers everything below it: those windows count as hidden.
   const coveredBelow = useMemo(() => {
@@ -100,7 +101,7 @@ function Windows() {
     <>
       {APP_IDS.map((id) => {
         const w = windows[id];
-        if (!w?.open) return null;
+        if (!w?.open || !available(id)) return null;
         const zi = zOrder.indexOf(id);
         const active = docVisible && !w.minimized && zi >= coveredBelow;
         return (
@@ -139,9 +140,10 @@ function DesktopIcons() {
   const icons = useStore(os, (s) => s.icons);
   const pinned = useStore(os, (s) => s.pinned);
   const selected = useStore(ui, (u) => u.selectedIcon);
+  const available = useAvailable();
   return (
     <>
-      {APP_IDS.map((id) => (
+      {APP_IDS.filter(available).map((id) => (
         <DesktopIcon key={id} id={id} pos={icons[id]} selected={selected === id} pinned={pinned.includes(id)} onSelect={selectIcon} />
       ))}
     </>

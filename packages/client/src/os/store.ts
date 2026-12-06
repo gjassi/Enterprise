@@ -49,6 +49,17 @@ export interface MenuItem { label: string; action: () => void; disabled?: boolea
 export const ui = createStore<Ui>({ menu: null, settingsSection: 'appearance', selectedIcon: null });
 export const selectIcon = (id: AppId | null) => { if (ui.get().selectedIcon !== id) ui.set((u) => ({ ...u, selectedIcon: id })); };
 
+/** Server feature flags (from /api/me). Apps behind a flag stay hidden until it's on. */
+export interface Features { browser: boolean }
+export const features = createStore<Features>({ browser: false });
+const appAvailable = (f: Features, id: AppId) => id !== 'browser' || f.browser;
+export const isAvailable = (id: AppId) => appAvailable(features.get(), id);
+/** Reactive availability check for components. */
+export function useAvailable(): (id: AppId) => boolean {
+  const f = useStore(features, (x) => x);
+  return (id) => appAvailable(f, id);
+}
+
 /** Game clock shared by the bar (fed by /api/me and the Enterprise app's polling). */
 export interface GameClock { active: boolean; foundedAt: number; timeScale: number; offset: number }
 export const gameClock = createStore<GameClock>({ active: false, foundedAt: 0, timeScale: 1, offset: 0 });

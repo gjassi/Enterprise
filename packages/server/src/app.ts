@@ -9,6 +9,8 @@ import { getScale } from './game/time.js';
 import { devToolsEnabled } from './game/dev.js';
 import { users } from './db/schema.js';
 import { registerOsRoutes } from './os.js';
+import { browserEnabled } from './browser/host.js';
+import { registerBrowserRoutes } from './browser/routes.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
 const app = Fastify({ logger: opts.logger === false ? false : { level: 'info' }, disableRequestLogging: true });
@@ -91,11 +93,13 @@ app.get('/api/me', async (req, reply) => {
       timeScale: getScale(),
       serverNow: now.getTime(),
       devTools: devToolsEnabled(),
+      features: { browser: browserEnabled() },
     };
   });
 });
 
 registerOsRoutes(app, requireUser);
+if (browserEnabled()) await registerBrowserRoutes(app);
 return app;
 }
 

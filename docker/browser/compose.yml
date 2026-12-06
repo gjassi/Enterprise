@@ -1,0 +1,63 @@
+# COSMOS Navigator: a real Chromium for COS-9, started on demand by the game server.
+#
+#   browser  headless Chromium on a sealed network with no route out
+#   egress   the only way out: an HTTP proxy that refuses local/private
+#            addresses, plus a relay for the DevTools port (host 127.0.0.1 only)
+#
+# Memory: the browser is hard-capped (mem_limit); if a page blows past it the
+# browser restarts instead of your machine slowing down. The server stops both
+# containers when the app closes or sits minimized for a while.
+name: enterprise-browser
+
+services:
+  browser:
+    image: chromedp/headless-shell:latest
+    command:
+      - --user-data-dir=/data/profile
+      - --proxy-server=http://egress:3128
+      - --proxy-bypass-list=<-loopback>
+      - --disable-dev-shm-usage
+      # Memory: fewer renderer processes, no site-per-process (this is a single-user dev tool).
+      - --renderer-process-limit=2
+      - --disable-site-isolation-trials
+      - --disable-features=BackForwardCache,Translate,MediaRouter,OptimizationHints
+      - --disable-extensions
+      - --disable-background-networking
+      - --disable-component-update
+      - --disable-sync
+      - --no-first-run
+      - --mute-audio
+      - --lang=en-US
+    init: true
+    networks: [sealed]
+    volumes:
+      - profile:/data
+    mem_limit: ${BROWSER_MEMORY:-1g}
+    memswap_limit: ${BROWSER_MEMORY:-1g}
+    cpus: 2
+    pids_limit: 512
+    restart: "no"
+
+  egress:
+    image: node:22-alpine
+    command: ["node", "/app/egress.mjs"]
+    init: true
+    user: node
+    read_only: true
+    volumes:
+      - ./egress.mjs:/app/egress.mjs:ro
+    environment:
+      EGRESS_DNS: ${BROWSER_DNS:-1.1.1.1,9.9.9.9}
+    networks: [sealed, outside]
+    ports:
+      - "127.0.0.1:${BROWSER_DEVTOOLS_PORT:-9224}:9223"
+    mem_limit: 96m
+    restart: "no"
+
+networks:
+  sealed:
+    internal: true
+  outside: {}
+
+volumes:
+  profile: {}
