@@ -1,4 +1,5 @@
 import type { Commodity, CreditRating, ShipClass, WorldType } from './balance.js';
+import type { PartId } from './ships.js';
 
 /** The snapshot the API sends to the portal. The client renders only this. */
 export interface GameState {
@@ -86,6 +87,8 @@ export interface ShipView {
   location: string;
   /** Empty when the hold is empty. Multi-stop hauls can mix commodities. */
   cargo: { commodity: Commodity; qty: number }[];
+  /** Per-part condition (see ships.ts); empty for classes without parts. `condition` is their weighted overall. */
+  parts: { id: PartId; c: number; max: number }[];
 }
 
 export interface JobView {

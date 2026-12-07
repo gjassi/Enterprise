@@ -1,5 +1,6 @@
 import { COMMODITY_IDS } from './balance.js';
 import { CLIENT_COMMANDS, COMMANDS, tokenize } from './commands.js';
+import { PART_IDS } from './ships.js';
 
 /** Words that can never be variable names: anything in the command reference. */
 export const SUBCOMMAND_WORDS = [
@@ -20,7 +21,7 @@ export const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_-]{0,31}$/;
 export function checkVarName(name: string, entityHandles: string[], existing: string[]): string | null {
   if (!VAR_NAME.test(name)) return 'Names start with a letter or _ and use letters, digits, - or _ (max 32).';
   const lower = name.toLowerCase();
-  const words = [...COMMANDS, ...CLIENT_COMMANDS].map((c) => c.name).concat(SUBCOMMAND_WORDS, COMMODITY_IDS);
+  const words = [...COMMANDS, ...CLIENT_COMMANDS].map((c) => c.name).concat(SUBCOMMAND_WORDS, COMMODITY_IDS, PART_IDS);
   if (words.includes(lower)) return `"${name}" is a command keyword.`;
   if (entityHandles.some((h) => h.toLowerCase() === lower) || HANDLE_PATTERNS.some((p) => p.test(name))) {
     return `"${name}" is (or looks like) a ship, outpost, station or world name.`;
@@ -64,7 +65,7 @@ export function renameInValue(value: string, from: string, to: string): string {
 export function isReadOnly(line: string): boolean {
   const [name, sub] = tokenize(line.trim()).map((t) => t.toLowerCase());
   switch (name) {
-    case 'help': case 'ping': case 'status': case 'jobs': case 'history': case 'vars':
+    case 'help': case 'ping': case 'status': case 'jobs': case 'history': case 'vars': case 'ship':
       return true;
     case 'survey': case 'outpost': case 'fleet':
       return !sub || sub === 'list';

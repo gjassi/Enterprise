@@ -76,6 +76,31 @@ company dissolve confirm    # closes the company for good; then: company found [
 
 Dissolving records the company in your history ("Hall of failures") with cause "Voluntarily dissolved", keeps your saved names, and lets you found a new company with a fresh star system straight away. The Overview panel has a two-click DISSOLVE button for the same thing.
 
+### Ships, parts and the yard
+
+Haulers are built from five parts. Each wears on every trip and does something different when worn (effects start below 70%):
+
+| Part | Wears from | When worn |
+| --- | --- | --- |
+| Hull | Distance | At 0% the ship is grounded. Hazards will hit a weak hull harder. |
+| Engines | Distance, most of all | Every leg takes longer, up to +60%. Grounded at 0%. |
+| Reactor | Distance | Fuel costs more, up to +80%. Grounded at 0%. |
+| Cargo hold | Ore carried | Less of the hold is usable, down to half. |
+| Navigation | Distance | Routes detour, legs up to +30% longer. Will raise hazard odds. |
+
+The ship's condition is a weighted average (hull 3, reactor 2.5, engines 2, hold and navigation 1), capped at 39% while any part is under 25%, so one broken part always shows. Wear varies ±30% per trip from the trip's seed. Effects are fixed when a trip launches; wear lands on delivery, with an inbox warning when a part drops below 40% or fails.
+
+```
+ship ship-1                 # parts, condition, max, current effect, and the price and time of every service
+repair ship-1 engines       # cheap: recovers 60% of the lost condition, but the part's max drops 3 points (never below 40%)
+restore ship-1 all          # dearer and slower: every part back to its current max
+replace ship-1 hull         # most expensive: a new part, 100% with max 100%
+```
+
+Service needs the ship idle and docked at a station. It's a job like a haul: the ship sits in the yard until it's done, and queued trips start when it's out. `all` works for repair and restore (parts that need nothing are skipped); replace is one part at a time. All the rules and numbers are in `packages/shared/src/ships.ts`. To add a part, add it there, then give it a shape in `packages/client/src/ships/ShipDiagram.tsx`; existing ships get it as new. Probes have no parts yet.
+
+**Blueprints.** The Fleet panel shows the selected hauler's blueprint under the ship list (click a row to switch), and **Drydock** (a COS-9 app, also opened from the Fleet panel) shows the whole fleet at full size. Each part is its own outlined shape that fills to its condition, with a dashed line at its max, coloured by band (good, worn, poor, failed). The hull is the frame, and its plates drop out as it wears. Click a part for what it does; the service buttons show live prices and run the same commands you'd type.
+
 ### Saved names
 
 ```
@@ -107,7 +132,7 @@ The game runs as an app inside COS-9. It's one React app: the desktop is the roo
 
 - **Boot:** about 2.6 s, skippable with any key or click at any point. The session check runs during it. Once the prompt prints, the colour chips rest for 1.5 s, then pulse slowly one after another until you continue (still if the system asks for reduced motion). **Reboot** (Settings → System) replays it without reloading the page: the desktop is saved first and comes back as it was.
 - **Sign-in lockdown:** signed out, the Enterprise sign-in fills the screen as a maximized window with no controls; there's no desktop to reach.
-- **Desktop:** Enterprise Terminal, Settings and CosmoStore icons on a grid, plus any installed store apps. Drag to move (snaps; dropping onto another icon swaps them), double-click or Enter to open, right-click for Open and Pin/Unpin. Right-click the wallpaper for **Enter/Exit full screen** (browser full screen) and **Change wallpaper**.
+- **Desktop:** Enterprise Terminal, Settings, CosmoStore and Drydock icons on a grid, plus any installed store apps. Drag to move (snaps; dropping onto another icon swaps them), double-click or Enter to open, right-click for Open and Pin/Unpin. Right-click the wallpaper for **Enter/Exit full screen** (browser full screen) and **Change wallpaper**.
 - **Bar:** pinned apps in the centre (drag to reorder, right-click for Open/Unpin), open unpinned apps after them, a small indicator under open apps, and the in-game clock on the right once a company exists.
 - **Windows:** drag by the title bar, resize from any edge or corner, minimize, full-window (also double-click the title) and close. Click to bring to front. Geometry is remembered per app.
 - **Settings** has four pages:
@@ -145,7 +170,7 @@ The game's background refreshes render as React transitions, so a poll landing m
 
 ## CosmoStore and store apps
 
-Built-in apps (Enterprise Terminal, Settings, CosmoStore, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static and Lucky Nebula) are absent until installed from CosmoStore, which is also the only place to uninstall them.
+Built-in apps (Enterprise Terminal, Settings, CosmoStore, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static and Lucky Nebula) are absent until installed from CosmoStore, which is also the only place to uninstall them.
 
 - **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`SIZE_KB` in `packages/client/src/cosmostore/installer.ts`, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
 - **State.** `installed` is part of the saved desktop state. When it changes the desktop is refitted with the same rule as feature flags: a removed app gives up its icon, pin and window (its size is kept); a new one takes the first empty cell.
@@ -259,4 +284,4 @@ Credit limit: your balance may go negative down to the limit set by your rating 
 
 ## Not in this prototype
 
-Hazards, wear, repairs and refining (v1.1); more systems, licences and upgrades (v2); deployment config; email verification and password reset.
+Hazards and refining (v1.1; ship wear and repairs are in); more systems, licences and upgrades (v2); deployment config; email verification and password reset.

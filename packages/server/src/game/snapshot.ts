@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
-import { OUTPOST, RATINGS, SHIP_CLASSES, INSOLVENCY_GRACE_MINUTES, type Commodity, type CompanyView, type GameState } from '@enterprise/shared';
+import { OUTPOST, PARTS, RATINGS, SHIP_CLASSES, partList, readParts, INSOLVENCY_GRACE_MINUTES, type Commodity, type CompanyView, type GameState } from '@enterprise/shared';
 import type { Tx } from '../db/client.js';
 import {
   companyHistory, deposits, inventory, jobs, ledger, loans, messages, outposts, priceEntries,
@@ -7,6 +7,7 @@ import {
 } from '../db/schema.js';
 import { dailyCosts, financials, type Company } from './finance.js';
 import type { HaulParams } from './hauls.js';
+import type { ServiceParams } from './service.js';
 import { devToolsEnabled } from './dev.js';
 import { dayMs, getScale, gm } from './time.js';
 import { currentPrice, depositHandle, getSystem, projectStorage, soldToday, yieldPerCycle } from './world.js';
@@ -123,6 +124,7 @@ async function companyView(tx: Tx, c: Company, now: Date): Promise<CompanyView> 
       handle: s.handle, class: s.class, className: SHIP_CLASSES[s.class].name, capacity: s.capacity, condition: s.condition,
       status: s.status, location: s.location,
       cargo: Object.entries(s.cargo).filter(([, q]) => q > 0).map(([commodity, qty]) => ({ commodity: commodity as Commodity, qty })),
+      parts: partList(readParts(s.parts, s.class)),
     })),
     jobs: jobRows.map((j) => ({ id: j.id, type: j.type, actor: j.actor, summary: jobSummary(j), startAt: j.startAt.getTime(), endAt: j.endAt.getTime() })),
     loans: loanRows.map((l) => ({ id: l.id, principal: l.principal, dailyRate: l.dailyRate })),
@@ -142,6 +144,10 @@ function jobSummary(j: typeof jobs.$inferSelect): string {
     if (!Array.isArray(h.stops)) return `Hauling to ${p.station}`;
     const stops = h.stops.map((x) => x.outpost).join(',');
     return h.phase === 'delivery' ? `Delivering to ${h.station} (from ${stops})` : `To ${h.stops[h.stopIndex]!.outpost} (stop ${h.stopIndex + 1}/${h.stops.length}), then ${h.station}`;
+  }
+  if (j.type === 'service') {
+    const s = j.params as unknown as ServiceParams;
+    return `In the yard at ${s.station}: ${s.action} ${s.parts.map((x) => PARTS[x.part].name.toLowerCase()).join(', ')}`;
   }
   return j.type;
 }

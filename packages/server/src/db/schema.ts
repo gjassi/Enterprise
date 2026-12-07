@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, customType, pgTable, serial, integer, text, timestamp, real, boolean, jsonb, index, primaryKey, uniqueIndex, check } from 'drizzle-orm/pg-core';
+import type { Parts } from '@enterprise/shared';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -97,6 +98,8 @@ export const ships = pgTable('ships', {
   location: text('location').notNull(),
   /** Mixed cargo from multi-stop hauls: commodity -> units. */
   cargo: jsonb('cargo').notNull().$type<Record<string, number>>().default({}),
+  /** Per-part condition, read through readParts() (missing parts count as new). `condition` mirrors their overall. */
+  parts: jsonb('parts').notNull().$type<Parts>().default({}),
 });
 
 /** Trips waiting for a hauler, run FIFO (by id) once the ship is free. */
@@ -119,7 +122,7 @@ export const jobs = pgTable(
   {
     id: serial('id').primaryKey(),
     companyId: integer('company_id').notNull().references(() => companies.id, { onDelete: 'cascade' }),
-    type: text('type').notNull().$type<'survey' | 'build' | 'haul'>(),
+    type: text('type').notNull().$type<'survey' | 'build' | 'haul' | 'service'>(),
     actor: text('actor').notNull(),
     startAt: ts('start_at').notNull(),
     endAt: ts('end_at').notNull(),

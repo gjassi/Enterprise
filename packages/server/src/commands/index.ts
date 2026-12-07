@@ -1,8 +1,8 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import {
-  COMMANDS, COMMODITIES, COSTS, DURATIONS, MAX_REPEAT, RATINGS, SHIP_CLASSES, checkVarName, expandVars, isReadOnly, renameInValue, tokenize,
-  type Commodity, type CommandResult, type ShipClass,
+  COMMANDS, COMMODITIES, COSTS, DURATIONS, MAX_REPEAT, PARTS, RATINGS, SERVICE_ACTIONS, SHIP_CLASSES, band, effects, impact, overall, partList, quote, readParts, checkVarName, expandVars, isReadOnly, renameInValue, tokenize,
+  type Commodity, type CommandResult, type ServiceAction, type ShipClass,
 } from '@enterprise/shared';
 import { db, type Tx } from '../db/client.js';
 import {
@@ -12,6 +12,7 @@ import {
 import { devToolsEnabled, setTimeScale } from '../game/dev.js';
 import { activeCompany, dissolveCompany, foundCompany, lockCompany, lockUser, resolveCompany } from '../game/engine.js';
 import { GameError } from '../game/errors.js';
+import { startService } from '../game/service.js';
 import { cargoText, findHauler, parseRoute, queuedTrips, routeText, startHaul, startNextQueued, validateRoute, type HaulParams, type Launch, type Route } from '../game/hauls.js';
 import { book, dailyCosts, financials, getCompany, openDebt, spend, type Company } from '../game/finance.js';
 import { dayMs, fmtCr, fmtGameDuration, gm, getScale, syncScale } from '../game/time.js';
@@ -301,10 +302,38 @@ const handlers: Record<string, Handler> = {
     }
     const rows = await ctx.tx.select().from(ships).where(eq(ships.companyId, c.id)).orderBy(asc(ships.id));
     ctx.out.push(...table([
-      ['SHIP', 'CLASS', 'STATUS', 'LOCATION', 'CARGO'],
-      ...rows.map((s) => [s.handle, s.class, s.status, s.location, Object.keys(s.cargo).length ? cargoText(s.cargo) : '-']),
-    ]));
+      ['SHIP', 'CLASS', 'STATUS', 'LOCATION', 'CARGO', 'COND.'],
+      ...rows.map((s) => [s.handle, s.class, s.status, s.location, Object.keys(s.cargo).length ? cargoText(s.cargo) : '-', `${s.condition}%`]),
+    ]), 'Parts and service prices: ship <ship>');
   },
+
+  /** One ship's parts, their effects now, and what each kind of service would cost. */
+  async ship(ctx, [handle]) {
+    const c = need(ctx);
+    if (!handle) throw new GameError('usage: ship <ship>');
+    const [s] = await ctx.tx.select().from(ships).where(and(eq(ships.companyId, c.id), eq(ships.handle, handle)));
+    if (!s) throw new GameError(`"${handle}" is not one of your ships.`);
+    const parts = readParts(s.parts, s.class);
+    const list = partList(parts);
+    const cond = overall(parts);
+    ctx.out.push(`${s.handle}  ${SHIP_CLASSES[s.class].name}  ${s.status} at ${s.location}  overall ${cond}% (${band(cond)})`);
+    if (!list.length) return void ctx.out.push('No serviceable parts on this class yet.');
+    const price = (a: ServiceAction, id: (typeof list)[number]['id']) => {
+      const q = quote(a, id, parts[id]!);
+      return 'refused' in q ? '-' : `${fmtCr(q.cost)} ${fmtGameDuration(gm(q.minutes))}`;
+    };
+    ctx.out.push(...table([
+      ['PART', 'COND', 'MAX', 'NOW', ...SERVICE_ACTIONS.map((a) => a.toUpperCase())],
+      ...list.map((p) => [PARTS[p.id].name, `${p.c}%`, `${p.max}%`, impact(p.id, p.c) ?? '-', ...SERVICE_ACTIONS.map((a) => price(a, p.id))]),
+    ]));
+    const fx = effects(parts);
+    ctx.out.push(`Legs x${fx.time}  fuel x${fx.fuel}  usable hold ${Math.floor(s.capacity * fx.capacity)}/${s.capacity}${fx.grounded.length ? '  GROUNDED' : ''}`);
+    ctx.out.push(`Service while docked and idle: repair|restore ${s.handle} <part|all>, replace ${s.handle} <part>. Parts: ${list.map((p) => p.id).join(', ')}.`);
+  },
+
+  repair: (ctx, args) => service(ctx, 'repair', args),
+  restore: (ctx, args) => service(ctx, 'restore', args),
+  replace: (ctx, args) => service(ctx, 'replace', args),
 
   async market(ctx, args) {
     const c = need(ctx);
@@ -461,6 +490,18 @@ const handlers: Record<string, Handler> = {
 
 // The old name for delete, kept so existing habits and saved lines still work.
 handlers.unsave = handlers.delete!;
+
+async function service(ctx: Ctx, action: ServiceAction, [handle, target]: string[]) {
+  const c = need(ctx);
+  if (!handle || !target) throw new GameError(`usage: ${action} <ship> ${action === 'replace' ? '<part>' : '<part|all>'}`);
+  const [s] = await ctx.tx.select().from(ships).where(and(eq(ships.companyId, c.id), eq(ships.handle, handle)));
+  if (!s) throw new GameError(`"${handle}" is not one of your ships.`);
+  const r = await startService(ctx.tx, c, s, action, target.toLowerCase(), ctx.now);
+  ctx.out.push(`${s.handle} is in the yard at ${s.location} for ${fmtCr(r.cost)}. Back in ~${eta(gm(r.minutes))}.`);
+  for (const q of r.quotes) ctx.out.push(`  ${PARTS[q.part].name}: -> ${q.after.c}%${q.after.max < 100 ? ` (max ${q.after.max}%)` : ''}`);
+  const queued = (await queuedTrips(ctx.tx, s.id)).length;
+  if (queued) ctx.out.push(`Its ${queued} queued trip(s) start once it's out.`);
+}
 
 async function sell(ctx: Ctx, c: Company, [commodity, qtyStr, stationHandle]: string[]) {
   if (!commodity || !qtyStr) throw new GameError('usage: market sell <commodity> <qty|all> [station]');

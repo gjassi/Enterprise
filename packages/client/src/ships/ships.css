@@ -1,0 +1,82 @@
+/*
+ * Ship blueprint and panel. Hosts set the colours:
+ *   --sd-line, --sd-dim, --sd-good, --sd-worn, --sd-poor, --sd-failed, --sd-bg
+ * The defaults read the Enterprise terminal's theme variables.
+ */
+.sd, .sp {
+  --sd-line: var(--term-fg);
+  --sd-dim: var(--term-dim);
+  --sd-faint: var(--term-faint);
+  --sd-good: var(--term-em);
+  --sd-worn: color-mix(in srgb, var(--term-em) 45%, var(--term-warn));
+  --sd-poor: var(--term-warn);
+  --sd-failed: var(--term-danger);
+}
+
+.sd { display: block; width: 100%; height: auto; max-height: 22em; font-family: var(--font-mono); user-select: none; }
+.sd-grid { fill: none; stroke: var(--sd-faint); stroke-width: 0.5; opacity: 0.5; }
+.sd-strut { fill: none; stroke: var(--sd-dim); stroke-width: 2; }
+
+.sd-part { cursor: pointer; outline: none; --c: var(--sd-good); }
+.sd-part.sd-worn { --c: var(--sd-worn); }
+.sd-part.sd-poor { --c: var(--sd-poor); }
+.sd-part.sd-failed { --c: var(--sd-failed); }
+
+.sd-outline { fill: none; stroke: var(--c); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.sd-outline > * { fill: color-mix(in srgb, var(--c) 6%, transparent); }
+.sd-detail { fill: none; stroke: var(--c); stroke-width: 1; opacity: 0.55; vector-effect: non-scaling-stroke; }
+.sd-fill { fill: var(--c); opacity: 0.28; transition: y 400ms ease, height 400ms ease; }
+.sd-max { stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 5 4; opacity: 0.9; }
+
+.sd-hit { fill: none; stroke: transparent; stroke-width: 14; }
+.sd-rail { stroke-width: 2.5; }
+.sd-rail, .sd-hit { fill: none !important; }
+.sd-plate rect { fill: none; stroke: var(--sd-faint); stroke-width: 1; }
+.sd-plate.on rect { fill: color-mix(in srgb, var(--c) 45%, transparent); stroke: var(--c); }
+.sd-plate.gone rect { stroke-dasharray: 2 3; opacity: 0.5; }
+
+.sd-part.sd-failed .sd-outline { stroke-dasharray: 6 4; animation: blink 1s steps(1) infinite; }
+.sd-part:hover .sd-outline, .sd-part:focus-visible .sd-outline { stroke-width: 3; }
+.sd-part.sd-sel .sd-outline { stroke-width: 3.2; filter: drop-shadow(0 0 4px var(--c)); }
+.sd-part.sd-sel .sd-fill { opacity: 0.42; }
+
+.sd-label text { font-size: 15px; fill: var(--sd-line); }
+.sd-label .sd-name { fill: var(--sd-dim); letter-spacing: 0.08em; }
+.sd-leader { fill: none; stroke: var(--sd-dim); stroke-width: 1; stroke-dasharray: 2 3; }
+.sd-title { font-size: 14px; fill: var(--sd-poor); letter-spacing: 0.2em; animation: blink 1.4s steps(1) infinite; }
+@media (prefers-reduced-motion: reduce) { .sd-title, .sd-part.sd-failed .sd-outline { animation: none; } }
+
+/* Text gauges and colours by band. */
+.sd-gauge { white-space: pre; color: var(--sd-dim); }
+.sd-gauge .on { color: var(--sd-good); }
+.sd-gauge.sd-worn .on { color: var(--sd-worn); }
+.sd-gauge.sd-poor .on { color: var(--sd-poor); }
+.sd-gauge.sd-failed .on { color: var(--sd-failed); }
+.sd-gauge .gone { color: var(--sd-faint); }
+.sd-text-good { color: var(--sd-good); }
+.sd-text-worn { color: var(--sd-worn); }
+.sd-text-poor { color: var(--sd-poor); }
+.sd-text-failed { color: var(--sd-failed); }
+
+.sp { display: flex; flex-direction: column; gap: 0.6em; }
+.sp-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.4em 1.5em; }
+.sp-table td, .sp-table th { white-space: nowrap; }
+.sp-table tbody tr { cursor: pointer; }
+.sp-table tbody tr.sel td:first-child::before { content: '> '; }
+.sp-table tbody tr:not(.sel) td:first-child::before { content: '  '; white-space: pre; }
+.sp-actions { display: flex; flex-wrap: wrap; gap: 0.5em 1em; align-items: baseline; }
+.sp-help { margin: 0; min-height: 2.9em; }
+.sd-none { color: var(--sd-dim); }
+
+/* Drydock app. Inherits the terminal's look through .ent. */
+.drydock { display: grid; grid-template-columns: 13rem 1fr; overflow: hidden; }
+.dd-center { display: grid; place-items: center; padding: 2rem; text-align: center; }
+.dd-list { border-right: 1px dashed var(--faint); padding: 0.8em 0; overflow: auto; display: flex; flex-direction: column; }
+.dd-head { padding: 0 1em 0.6em; letter-spacing: 0.1em; font-size: 0.85em; }
+.dd-ship { display: grid; grid-template-columns: 1fr auto; gap: 0 0.5em; text-align: left; background: none; border: 0; padding: 0.45em 1em; cursor: pointer; color: var(--fg); }
+.dd-ship:hover { background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.dd-ship.active { background: color-mix(in srgb, var(--em) 16%, transparent); }
+.dd-sub { grid-column: 1 / -1; font-size: 0.85em; }
+.dd-main { overflow: auto; padding: 0.8em 1.1em 1.2em; display: flex; flex-direction: column; gap: 0.8em; }
+.dd-out { margin: 0; padding: 0.6em 0.8em; border: 1px dashed var(--faint); white-space: pre-wrap; font: inherit; }
+.drydock .sd { max-height: 30em; }

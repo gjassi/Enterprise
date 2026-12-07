@@ -14,6 +14,7 @@ import { notify } from './messages.js';
 import { dayMs, fmtCr, gm, syncScale } from './time.js';
 import { depositHandle, scheduleDayEvents } from './world.js';
 import { processHaul } from './hauls.js';
+import { processService } from './service.js';
 
 type Job = typeof jobs.$inferSelect;
 
@@ -101,6 +102,8 @@ async function processJob(tx: Tx, c: Company, job: Job) {
       `Construction crews report ${p.outpost} on ${p.deposit} is extracting. Ore accumulates in storage until you dispatch a hauler.`, at);
   } else if (job.type === 'haul') {
     await processHaul(tx, c, job);
+  } else if (job.type === 'service') {
+    await processService(tx, c, job);
   }
 }
 

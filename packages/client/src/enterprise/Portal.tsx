@@ -1,5 +1,5 @@
 import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CLIENT_COMMANDS, COMMANDS, COMMODITY_IDS, expandVars, type CommandResult, type GameState } from '@enterprise/shared';
+import { CLIENT_COMMANDS, COMMANDS, COMMODITY_IDS, PART_IDS, expandVars, type CommandResult, type GameState } from '@enterprise/shared';
 import { api, Unauthorized } from './api';
 import { Terminal, type ConsoleLine } from './Terminal';
 import { Finance, Fleet, Founding, Market, Messages, Overview, Sites, Survey } from './panels';
@@ -14,6 +14,7 @@ const SUBCOMMANDS: Record<string, string[]> = {
   survey: ['send', 'list'], outpost: ['build', 'list'], fleet: ['list', 'buy', 'hauler', 'probe'], market: ['sell', 'all'],
   queue: ['haul', 'remove', 'clear'], finance: ['loan', 'repay'], messages: ['read'], company: ['found', 'dissolve'], dissolve: ['confirm'], exit: ['confirm'],
   run: Object.keys(APPS), open: [...PANELS],
+  repair: [...PART_IDS, 'all'], restore: [...PART_IDS, 'all'], replace: [...PART_IDS],
 };
 const pinKey = (line: string) => `pin:${line}`;
 const isPin = (page: string) => page.startsWith('pin:');

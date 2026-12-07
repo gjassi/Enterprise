@@ -1,6 +1,6 @@
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
-import { COMMODITIES, COSTS, DURATIONS, type Commodity } from '@enterprise/shared';
+import { BANDS, COMMODITIES, COSTS, DURATIONS, PARTS, band, effects, overall, partList, readParts, tripWear, type Commodity, type Parts } from '@enterprise/shared';
 import type { Tx } from '../db/client.js';
 import { deposits, haulQueue, inventory, jobs, outposts, priceEntries, ships } from '../db/schema.js';
 import { GameError } from './errors.js';
@@ -22,6 +22,12 @@ export interface HaulParams {
   stationId: number;
   station: string;
   phase: 'stop' | 'delivery';
+  /** Leg-time multiplier from engines and navigation, fixed at launch. Absent on older trips (1). */
+  time?: number;
+  /** Usable share of the hold, fixed at launch. Absent on older trips (1). */
+  capacity?: number;
+  /** Distance flown, for wear at delivery. Absent on older trips (no wear). */
+  au?: number;
 }
 
 /**
@@ -69,6 +75,10 @@ export interface Launch { cost: number; minutes: number }
 
 export async function startHaul(tx: Tx, companyId: number, ship: Ship, route: Route, at: Date): Promise<Launch> {
   const { station, stops } = await validateRoute(tx, companyId, route);
+  const fx = effects(readParts(ship.parts, ship.class));
+  if (fx.grounded.length) {
+    throw new GameError(`${ship.handle} is grounded: ${fx.grounded.map((id) => PARTS[id].name.toLowerCase()).join(' and ')} at 0%. Replace ${fx.grounded.length > 1 ? 'them' : 'it'} at a station ("replace ${ship.handle} ${fx.grounded[0]}").`);
+  }
   const notReady = stops.find((o) => o.status !== 'active');
   if (notReady) throw new GameError(`${notReady.handle} is still under construction.`);
 
@@ -79,11 +89,11 @@ export async function startHaul(tx: Tx, companyId: number, ship: Ship, route: Ro
   let totalAu = 0;
   for (let i = 1; i < points.length; i++) totalAu += Math.abs(points[i]! - points[i - 1]!);
 
-  const firstLeg = (ship.location === stops[0]!.handle ? 0 : legMinutes(points[0]!, points[1]!)) + DURATIONS.loadMinutes;
+  const firstLeg = (ship.location === stops[0]!.handle ? 0 : legMinutes(points[0]!, points[1]!) * fx.time) + DURATIONS.loadMinutes;
   let totalMinutes = firstLeg;
-  for (let i = 2; i < points.length; i++) totalMinutes += legMinutes(points[i - 1]!, points[i]!) + (i < points.length - 1 ? DURATIONS.loadMinutes : 0);
+  for (let i = 2; i < points.length; i++) totalMinutes += legMinutes(points[i - 1]!, points[i]!) * fx.time + (i < points.length - 1 ? DURATIONS.loadMinutes : 0);
 
-  const cost = Math.round(COSTS.haulBase + COSTS.haulPerAu * totalAu);
+  const cost = Math.round((COSTS.haulBase + COSTS.haulPerAu * totalAu) * fx.fuel);
   await spend(tx, companyId, cost, `Fuel: ${ship.handle} ${routeText(route)}`, at);
   await tx.update(ships).set({ status: 'busy', location: 'in transit' }).where(eq(ships.id, ship.id));
   const params: HaulParams = {
@@ -92,6 +102,9 @@ export async function startHaul(tx: Tx, companyId: number, ship: Ship, route: Ro
     stationId: station.id,
     station: station.handle,
     phase: 'stop',
+    time: fx.time,
+    capacity: fx.capacity,
+    au: Math.round(totalAu * 100) / 100,
   };
   await tx.insert(jobs).values({
     companyId, type: 'haul', actor: ship.handle, startAt: at, endAt: new Date(at.getTime() + gm(firstLeg)), cost,
@@ -130,7 +143,8 @@ export async function processHaul(tx: Tx, c: Company, job: Job) {
     const o = await settleOutpost(tx, stop.outpostId, at);
     const [dep] = await tx.select().from(deposits).where(eq(deposits.id, o.depositId));
     const cargo = { ...ship.cargo };
-    const load = Math.max(0, Math.min(Math.floor(o.storage), ship.capacity - cargoTotal(cargo)));
+    const usable = Math.floor(ship.capacity * (p.capacity ?? 1));
+    const load = Math.max(0, Math.min(Math.floor(o.storage), usable - cargoTotal(cargo)));
     if (load > 0) {
       cargo[dep!.resource] = (cargo[dep!.resource] ?? 0) + load;
       await tx.update(outposts).set({ storage: o.storage - load }).where(eq(outposts.id, o.id));
@@ -140,8 +154,8 @@ export async function processHaul(tx: Tx, c: Company, job: Job) {
     const next = p.stopIndex + 1 < p.stops.length ? p.stops[p.stopIndex + 1]! : null;
     const nextParams: HaulParams = next ? { ...p, stopIndex: p.stopIndex + 1 } : { ...p, phase: 'delivery' };
     const minutes = next
-      ? legMinutes(here, await locationDistance(tx, c.id, next.outpost)) + DURATIONS.loadMinutes
-      : legMinutes(here, await locationDistance(tx, c.id, p.station));
+      ? legMinutes(here, await locationDistance(tx, c.id, next.outpost)) * (p.time ?? 1) + DURATIONS.loadMinutes
+      : legMinutes(here, await locationDistance(tx, c.id, p.station)) * (p.time ?? 1);
     await tx.update(jobs).set({ endAt: new Date(at.getTime() + gm(minutes)), params: nextParams as unknown as Record<string, unknown> }).where(eq(jobs.id, job.id));
     return;
   }
@@ -155,8 +169,11 @@ export async function processHaul(tx: Tx, c: Company, job: Job) {
       .values({ companyId: c.id, stationId: p.stationId, commodity, qty })
       .onConflictDoUpdate({ target: [inventory.companyId, inventory.stationId, inventory.commodity], set: { qty: sql`${inventory.qty} + ${qty}` } });
   }
-  await tx.update(ships).set({ status: 'idle', location: p.station, cargo: {} }).where(eq(ships.id, ship.id));
+  const before = readParts(ship.parts, ship.class);
+  const parts = p.au === undefined ? before : tripWear(before, { au: p.au, units: cargoTotal(cargo), seed: job.seed });
+  await tx.update(ships).set({ status: 'idle', location: p.station, cargo: {}, parts, condition: overall(parts) }).where(eq(ships.id, ship.id));
   await tx.update(jobs).set({ status: 'done', result: { delivered: cargo } }).where(eq(jobs.id, job.id));
+  await warnWear(tx, c.id, ship.handle, before, parts, at);
   const route = p.stops.map((s) => s.outpost).join(', ');
   if (cargoTotal(cargo) > 0) {
     const names = Object.keys(cargo).map((k) => COMMODITIES[k as Commodity].name).join(' and ');
@@ -167,6 +184,18 @@ export async function processHaul(tx: Tx, c: Company, job: Job) {
       `${route} had no ore ready. ${ship.handle} has completed a scenic tour of the system at company expense.`, at);
   }
   await startNextQueued(tx, c.id, ship.id, at);
+}
+
+/** One inbox warning when a part crosses into poor condition or fails. */
+async function warnWear(tx: Tx, companyId: number, handle: string, before: Parts, after: Parts, at: Date) {
+  const crossed = partList(after).filter((p) => band(p.c) !== band(before[p.id]?.c ?? 100) && (band(p.c) === 'poor' || band(p.c) === 'failed'));
+  if (!crossed.length) return;
+  const failed = crossed.filter((p) => p.c <= 0);
+  const lines = crossed.map((p) => `  ${PARTS[p.id].name}: ${p.c}%. ${PARTS[p.id].effect}`);
+  const grounded = failed.some((p) => PARTS[p.id].critical);
+  await notify(tx, companyId, 'warning',
+    grounded ? `${handle} is grounded` : `${handle}: ${crossed.map((p) => PARTS[p.id].name.toLowerCase()).join(', ')} below ${BANDS.worn}%`,
+    `${lines.join('\n')}\nService it while docked: "ship ${handle}" shows costs; "repair ${handle} <part>", "restore ..." or "replace ...".`, at);
 }
 
 /**

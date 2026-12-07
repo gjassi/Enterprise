@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { COMMODITIES, COSTS, SHIP_CLASSES, type CompanyView, type GameState } from '@enterprise/shared';
 import { Box, Btn, bar, cr, gameDur, realDur } from './ui';
+import { ShipPanel } from '../ships/ShipPanel';
+import { openApp } from '../os/store';
 
 export interface PanelProps { c: CompanyView; now: number; scale: number; run: (cmd: string) => void }
 
@@ -199,6 +201,8 @@ export function Sites({ c, run }: PanelProps) {
 /** Fleet panel doubles as the Fleet monitor app. */
 export function Fleet({ c, now, scale, run }: PanelProps) {
   const jobFor = (h: string) => c.jobs.find((j) => j.actor === h);
+  const [picked, setPicked] = useState<string | null>(null);
+  const shown = c.ships.find((s) => s.handle === picked && s.parts.length) ?? c.ships.find((s) => s.parts.length);
   return (
     <div className="stack">
       <Box title="FLEET" actions={<>
@@ -211,8 +215,9 @@ export function Fleet({ c, now, scale, run }: PanelProps) {
             {c.ships.map((s) => {
               const j = jobFor(s.handle);
               return (
-                <tr key={s.handle}>
-                  <td className="em">{s.handle}</td>
+                <tr key={s.handle} className={`${s.parts.length ? 'pick' : ''} ${shown?.handle === s.handle ? 'picked' : ''}`}
+                  onClick={s.parts.length ? () => setPicked(s.handle) : undefined} title={s.parts.length ? 'Show blueprint' : undefined}>
+                  <td className="em">{shown?.handle === s.handle ? '> ' : ''}{s.handle}</td>
                   <td>{s.className}</td>
                   <td className={s.status === 'busy' ? 'em' : 'dim'}>{s.status}</td>
                   <td>{s.location}</td>
@@ -225,6 +230,11 @@ export function Fleet({ c, now, scale, run }: PanelProps) {
           </tbody>
         </table>
       </Box>
+      {shown && (
+        <Box title={`${shown.handle.toUpperCase()} · ${shown.className.toUpperCase()}`} actions={<Btn onClick={() => openApp('drydock')}>OPEN IN DRYDOCK</Btn>}>
+          <ShipPanel ship={shown} job={jobFor(shown.handle)} run={run} />
+        </Box>
+      )}
       <Box title="ALL RUNNING JOBS"><JobList c={c} now={now} scale={scale} /></Box>
     </div>
   );
