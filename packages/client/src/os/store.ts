@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
-  APP_IDS, DEFAULT_OS_STATE, sanitizeOsState,
-  type AppId, type OsState, type Rect, type WindowState,
+  APP_IDS, DEFAULT_OS_STATE, isStoreApp, reconcileApps, sanitizeOsState,
+  type AppId, type OsState, type Rect, type StoreAppId, type WindowState,
 } from '@enterprise/shared';
 
 /* ---------- Minimal external store ---------- */
@@ -55,12 +55,35 @@ export const selectIcon = (id: AppId | null) => { if (ui.get().selectedIcon !== 
 /** Server feature flags (from /api/me). Apps behind a flag stay hidden until it's on. */
 export interface Features { browser: boolean }
 export const features = createStore<Features>({ browser: false });
-const appAvailable = (f: Features, id: AppId) => id !== 'browser' || f.browser;
-export const isAvailable = (id: AppId) => appAvailable(features.get(), id);
+
+/** An app is on the desktop when its flag (if any) is on and, for a store app, it's installed. */
+const appAvailable = (f: Features, installed: readonly StoreAppId[], id: AppId) =>
+  (id !== 'browser' || f.browser) && (!isStoreApp(id) || installed.includes(id));
+export const isAvailable = (id: AppId) => appAvailable(features.get(), os.get().installed, id);
 /** Reactive availability check for components. */
 export function useAvailable(): (id: AppId) => boolean {
   const f = useStore(features, (x) => x);
-  return (id) => appAvailable(f, id);
+  const installed = useStore(os, (s) => s.installed);
+  return (id) => appAvailable(f, installed, id);
+}
+
+/**
+ * Fit the desktop to what's available now (after a flag flips or an app is
+ * installed or removed): missing apps give up their icon, pin and window,
+ * new ones take the next free cell.
+ */
+export function reconcileDesktop() {
+  os.set((s) => reconcileApps(s, APP_IDS.filter((id) => appAvailable(features.get(), s.installed, id)), iconGrid().rows));
+}
+
+/** Add or remove a store app, then refit the desktop. Only CosmoStore calls these. */
+export function setInstalled(id: StoreAppId, on: boolean) {
+  os.set((s) => {
+    const has = s.installed.includes(id);
+    if (has === on) return s;
+    return { ...s, installed: on ? [...s.installed, id] : s.installed.filter((x) => x !== id) };
+  });
+  reconcileDesktop();
 }
 
 /** Game clock shared by the bar (fed by /api/me and the Enterprise app's polling). */

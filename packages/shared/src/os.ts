@@ -3,8 +3,13 @@
  * with sanitizeOsState so a bad or stale payload can never break the desktop.
  */
 
-export const APP_IDS = ['enterprise', 'settings', 'browser', 'wallet'] as const;
+export const APP_IDS = ['enterprise', 'settings', 'store', 'browser', 'wallet', 'comet'] as const;
 export type AppId = (typeof APP_IDS)[number];
+
+/** Apps that come from CosmoStore: absent until installed, and removable there. Everything else is built in. */
+export const STORE_APPS = ['wallet', 'comet'] as const satisfies readonly AppId[];
+export type StoreAppId = (typeof STORE_APPS)[number];
+export const isStoreApp = (id: AppId): id is StoreAppId => (STORE_APPS as readonly string[]).includes(id);
 
 export const THEMES = ['default', 'beige', 'scifi'] as const;
 export type ThemeId = (typeof THEMES)[number];
@@ -53,6 +58,8 @@ export interface OsState {
   windows: Partial<Record<AppId, WindowState>>;
   /** Window stacking order, bottom to top. */
   zOrder: AppId[];
+  /** Store apps the user has installed, in install order. */
+  installed: StoreAppId[];
 }
 
 export const DEFAULT_OS_STATE: OsState = {
@@ -61,10 +68,11 @@ export const DEFAULT_OS_STATE: OsState = {
   uiScale: 1,
   wallpaper: 'horizon',
   wallpaperAt: null,
-  icons: { enterprise: { col: 0, row: 0 }, settings: { col: 0, row: 1 } },
+  icons: { enterprise: { col: 0, row: 0 }, settings: { col: 0, row: 1 }, store: { col: 0, row: 2 } },
   pinned: ['enterprise', 'settings'],
   windows: { enterprise: { rect: null, open: true, minimized: false, maximized: false } },
   zOrder: ['enterprise'],
+  installed: [],
 };
 
 /** Max serialized size accepted by the server. */
@@ -133,7 +141,10 @@ export function sanitizeOsState(input: unknown): OsState {
   const zOrder = uniqApps(input.zOrder).filter((id) => windows[id]?.open);
   for (const id of APP_IDS) if (windows[id]?.open && !zOrder.includes(id)) zOrder.push(id);
 
-  return { version: 1, theme, uiScale, wallpaper, wallpaperAt, icons, pinned, windows, zOrder };
+  const installed = Array.isArray(input.installed)
+    ? [...new Set(input.installed.filter((v): v is StoreAppId => isApp(v) && isStoreApp(v)))] : [];
+
+  return { version: 1, theme, uiScale, wallpaper, wallpaperAt, icons, pinned, windows, zOrder, installed };
 }
 
 /**

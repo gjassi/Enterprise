@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { APP_IDS, DEFAULT_OS_STATE, reconcileApps, sanitizeOsState, type OsState } from '@enterprise/shared';
+import { APP_IDS, DEFAULT_OS_STATE, sanitizeOsState, type OsState } from '@enterprise/shared';
 import { Login } from '../enterprise/Login';
 import { Boot } from './Boot';
 import { Desktop, Wallpaper } from './Desktop';
 import { SessionContext, type Session } from './session';
 import {
-  cachedLook, features, fitRect, flushOsState, gameClock, iconGrid, isAvailable, os, setGameClock, startPersistence, stopPersistence, useStore,
+  cachedLook, features, fitRect, flushOsState, gameClock, os, reconcileDesktop, setGameClock, startPersistence, stopPersistence, useStore,
 } from './store';
 import { useDocumentVisible } from './fullscreen';
 import './apps';
 import { wallet } from '../wallet/store';
+import { cancelAll as cancelDownloads } from '../cosmostore/installer';
 
 export interface Me {
   user: { email: string };
@@ -47,9 +48,9 @@ function fitWindows(s: OsState): OsState {
  * Apply the server's feature flags: switched-off apps give up their icon cell,
  * pin and open window; returning ones take the next free cell.
  */
-function applyFeatures(who: Me, state: OsState): OsState {
+function applyFeatures(who: Me) {
   features.set({ browser: !!who.features?.browser });
-  return reconcileApps(state, APP_IDS.filter(isAvailable), iconGrid().rows);
+  reconcileDesktop();
 }
 
 // Before anyone signs in, use the last look this browser saw.
@@ -74,7 +75,7 @@ export function Cos9() {
     if (!who) return setMe(null);
     // Persist from what the server has, then apply the flag cleanup as a change so it's saved right away.
     startPersistence(fitWindows(state));
-    os.set((s) => applyFeatures(who, s));
+    applyFeatures(who);
     setGameClock(who);
     setMe(who);
   }, []);
@@ -96,11 +97,13 @@ export function Cos9() {
     os.set({ ...structuredClone(DEFAULT_OS_STATE), ...cachedLook() });
     gameClock.set({ active: false, foundedAt: 0, timeScale: 1, offset: 0 });
     wallet.set({ view: null, error: '' });
+    cancelDownloads();
     setMe(null);
     setPhase('locked');
   }, []);
 
   const reboot = useCallback(async () => {
+    cancelDownloads();
     await flushOsState();
     stopPersistence();
     setMe(undefined);
@@ -164,7 +167,7 @@ function SessionWatch({ onExpired }: { onExpired: () => void }) {
       if (!who) return onExpired();
       setGameClock(who);
       // A flag flipped while signed in (API restarted with a different .env): adjust the desktop now.
-      if (!!who.features?.browser !== features.get().browser) os.set((s) => applyFeatures(who, s));
+      if (!!who.features?.browser !== features.get().browser) applyFeatures(who);
     }).catch(() => {});
     tick();
     const t = setInterval(tick, 60_000);

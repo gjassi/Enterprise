@@ -5,6 +5,8 @@ import { EnterpriseApp } from '../enterprise/EnterpriseApp';
 import { Settings } from './settings/Settings';
 import { BrowserApp } from '../browser/BrowserApp';
 import { WalletApp } from '../wallet/WalletApp';
+import { StoreApp } from '../cosmostore/StoreApp';
+import { CometApp } from '../comet/CometApp';
 
 /** What every app receives from its window. */
 export interface AppProps {
@@ -53,6 +55,20 @@ const BankIcon = () => (
   </svg>
 );
 
+const StoreIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
+    <path d="M4 8h16l-1.2 12.5H5.2z" />
+    <path d="M8.5 8V6.5a3.5 3.5 0 0 1 7 0V8" />
+    <path d="M12 11.5v5M9.6 14.2L12 16.6l2.4-2.4" />
+  </svg>
+);
+const CometIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <circle cx="16.5" cy="7.5" r="3" fill="currentColor" />
+    <path d="M14 10L4.5 19.5M12.2 7.6L6 13.8M16.4 11.8L10.2 18" />
+  </svg>
+);
+
 export const APPS: Record<AppId, AppDef> = {
   enterprise: {
     id: 'enterprise',
@@ -80,6 +96,24 @@ export const APPS: Record<AppId, AppDef> = {
     component: BrowserApp,
     defaultSize: { w: 1180, h: 760 },
     minSize: { w: 480, h: 320 },
+  },
+  store: {
+    id: 'store',
+    title: 'CosmoStore',
+    label: 'CosmoStore',
+    Icon: StoreIcon,
+    component: StoreApp,
+    defaultSize: { w: 720, h: 520 },
+    minSize: { w: 480, h: 320 },
+  },
+  comet: {
+    id: 'comet',
+    title: 'Comet',
+    label: 'Comet',
+    Icon: CometIcon,
+    component: CometApp,
+    defaultSize: { w: 760, h: 540 },
+    minSize: { w: 420, h: 320 },
   },
   wallet: {
     id: 'wallet',

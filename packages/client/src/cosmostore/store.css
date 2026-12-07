@@ -1,0 +1,33 @@
+/* CosmoStore. Colours come from the COS-9 theme variables (os/themes.css). */
+.st-app {
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
+  background: var(--panel-bg); color: var(--panel-fg); font-family: var(--font-ui); font-size: 0.92rem;
+}
+.st-head { padding: 1rem 1.2rem 0.8rem; border-bottom: 1px solid var(--panel-edge); flex: none; }
+.st-brand { letter-spacing: 0.22em; font-size: 1.05rem; color: var(--panel-accent); }
+.st-sub { color: var(--panel-dim); font-size: 0.8rem; margin-top: 0.2rem; }
+
+.st-list { list-style: none; margin: 0; padding: 0.4rem 1.2rem 1.2rem; overflow: auto; flex: 1; min-height: 0; }
+.st-item {
+  display: grid; grid-template-columns: 3.2rem 1fr auto; gap: 1rem; align-items: center;
+  padding: 0.9rem 0; border-bottom: 1px solid var(--panel-edge);
+}
+.st-icon {
+  width: 3.2rem; height: 3.2rem; display: grid; place-items: center;
+  border: 1px solid var(--panel-edge); color: var(--panel-accent);
+}
+.st-icon svg { width: 1.9rem; height: 1.9rem; }
+.st-name { font-size: 1rem; }
+.st-pub { color: var(--panel-dim); font-size: 0.78rem; }
+.st-info p { margin: 0.35rem 0 0; line-height: 1.45; font-size: 0.86rem; }
+.st-info .st-note { color: var(--panel-dim); }
+
+.st-actions { display: flex; gap: 0.4rem; justify-content: flex-end; }
+.st-primary { border-color: var(--panel-accent); min-width: 5.5rem; }
+.st-danger { border-color: var(--ctl-close-hover, #d9534f); color: var(--ctl-close-hover, #d9534f); }
+
+.st-progress { display: grid; grid-template-columns: 1fr auto; gap: 0.3rem 0.5rem; align-items: center; width: 14rem; }
+.st-bar { grid-column: 1 / -1; height: 0.55rem; border: 1px solid var(--panel-edge); padding: 1px; }
+.st-bar > div { height: 100%; background: var(--panel-accent); transition: width 120ms linear; }
+.st-status { color: var(--panel-dim); font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+.st-progress .cos-btn { padding: 0.15rem 0.5rem; font-size: 0.8rem; }

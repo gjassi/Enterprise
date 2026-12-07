@@ -64,3 +64,21 @@ test('a full column spills into the next one', () => {
   const s = reconcileApps(sanitizeOsState({ icons: { enterprise: { col: 0, row: 0 }, settings: { col: 0, row: 1 } } }), ['enterprise', 'settings', 'browser'], 2);
   assert.deepEqual(s.icons.browser, { col: 1, row: 0 });
 });
+
+test('installed keeps only store apps, once each, and defaults to none', () => {
+  assert.deepEqual(sanitizeOsState({}).installed, []);
+  assert.deepEqual(DEFAULT_OS_STATE.installed, []);
+  assert.deepEqual(sanitizeOsState({ installed: ['comet', 'enterprise', 'wallet', 'comet', 'nope', 3] }).installed, ['comet', 'wallet']);
+});
+
+test('an uninstalled store app leaves the desktop like a switched-off one', () => {
+  const s = reconcileApps(sanitizeOsState({
+    icons: { enterprise: { col: 0, row: 0 }, comet: { col: 0, row: 1 } },
+    pinned: ['enterprise', 'comet'],
+    windows: { comet: { rect: { x: 10, y: 10, w: 500, h: 400 }, open: true, minimized: false, maximized: false } },
+  }), ['enterprise', 'settings', 'store'], 6);
+  assert.equal(s.icons.comet, undefined);
+  assert.deepEqual(s.pinned, ['enterprise']);
+  assert.equal(s.windows.comet?.open, false);
+  assert.deepEqual(s.icons.store, { col: 0, row: 2 }, 'store takes a free cell');
+});

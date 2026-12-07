@@ -104,7 +104,7 @@ The game runs as an app inside COS-9. It's one React app: the desktop is the roo
 
 - **Boot:** about 2.6 s, skippable with any key or click at any point. The session check runs during it.
 - **Sign-in lockdown:** signed out, the Enterprise sign-in fills the screen as a maximized window with no controls; there's no desktop to reach.
-- **Desktop:** Enterprise Terminal and Settings icons on a grid. Drag to move (snaps; dropping onto another icon swaps them), double-click or Enter to open, right-click for Open and Pin/Unpin. Right-click the wallpaper for **Enter/Exit full screen** (browser full screen) and **Change wallpaper**.
+- **Desktop:** Enterprise Terminal, Settings and CosmoStore icons on a grid, plus any installed store apps. Drag to move (snaps; dropping onto another icon swaps them), double-click or Enter to open, right-click for Open and Pin/Unpin. Right-click the wallpaper for **Enter/Exit full screen** (browser full screen) and **Change wallpaper**.
 - **Bar:** pinned apps in the centre (drag to reorder, right-click for Open/Unpin), open unpinned apps after them, a small indicator under open apps, and the in-game clock on the right once a company exists.
 - **Windows:** drag by the title bar, resize from any edge or corner, minimize, full-window (also double-click the title) and close. Click to bring to front. Geometry is remembered per app.
 - **Settings:** wallpaper (four built-ins or upload your own PNG/JPEG/WebP/GIF up to 4 MB), theme (Default phosphor, Beige/Grey 90s, Dark Sci-fi), and UI scale (85–150%, the only text-size control).
@@ -134,9 +134,20 @@ Measured in Chrome (headless, 1440×900 at 2×, real mouse input over the DevToo
 
 The game's background refreshes render as React transitions, so a poll landing mid-drag is rendered in yielding slices instead of one 60 ms block.
 
+## CosmoStore and store apps
+
+Built-in apps (Enterprise Terminal, Settings, CosmoStore, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank and Comet) are absent until installed from CosmoStore, which is also the only place to uninstall them.
+
+- **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`SIZE_KB` in `packages/client/src/cosmostore/installer.ts`, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
+- **State.** `installed` is part of the saved desktop state. When it changes the desktop is refitted with the same rule as feature flags: a removed app gives up its icon, pin and window (its size is kept); a new one takes the first empty cell.
+- **Uninstall** asks for confirmation. Data held on the server stays: uninstalling CosmoBank keeps the account and balance.
+- **Adding a store app:** add its id to `APP_IDS` and `STORE_APPS`, its window to `APPS` (`packages/client/src/os/apps.tsx`), a size to `SIZE_KB` and a listing to `LISTING` (`cosmostore/StoreApp.tsx`).
+
+**Comet** is a small arcade game: steer with arrows or WASD, sweep up stardust to grow your tail, catch novas (worth five) before they fade, and don't cross your own tail. Edges wrap; it speeds up as you score. Space or P pauses, and it pauses itself when the window loses focus. The best score is kept in the browser.
+
 ## CosmoBank (personal CosmoCoin account)
 
-A COS-9 app holding the user's personal **CosmoCoin (CC)** account, separate from company credits: neither can be moved into the other, and it survives bankruptcy and dissolving. Open it from the desktop, click **Open account**, and the opening deposit (CC 100.00) is credited. The window shows the account number, balance and a statement (newest first, 50 at a time), refreshing every 15 s while it's in front.
+A COS-9 app holding the user's personal **CosmoCoin (CC)** account, separate from company credits: neither can be moved into the other, and it survives bankruptcy and dissolving. Install it from CosmoStore, open it, click **Open account**, and the opening deposit (CC 100.00) is credited. The window shows the account number, balance and a statement (newest first, 50 at a time), refreshing every 15 s while it's in front.
 
 - **Units.** Amounts are integer minor units everywhere (1 CC = 100); only `formatCC` turns them into text. Rules and labels live in `packages/shared/src/wallet.ts`.
 - **One way in.** `packages/server/src/wallet/ledger.ts` is the only code that changes a balance: `post(tx, userId, { amount, kind, memo, ref })`. It locks the account row, refuses anything that would go below zero (the database also checks), and writes an append-only statement line with the balance after it. A `ref` makes a posting idempotent per user. Callers pass their own transaction, so a purchase commits together with what it buys.
