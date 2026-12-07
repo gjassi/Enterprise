@@ -9,6 +9,7 @@ import {
 } from './store';
 import { useDocumentVisible } from './fullscreen';
 import './apps';
+import { wallet } from '../wallet/store';
 
 export interface Me {
   user: { email: string };
@@ -94,6 +95,7 @@ export function Cos9() {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
     os.set({ ...structuredClone(DEFAULT_OS_STATE), ...cachedLook() });
     gameClock.set({ active: false, foundedAt: 0, timeScale: 1, offset: 0 });
+    wallet.set({ view: null, error: '' });
     setMe(null);
     setPhase('locked');
   }, []);
@@ -106,7 +108,7 @@ export function Cos9() {
     checkSession();
   }, [checkSession]);
 
-  const session: Session | null = useMemo(() => (me ? { email: me.user.email, logout, reboot } : null), [me, logout, reboot]);
+  const session: Session | null = useMemo(() => (me ? { email: me.user.email, devTools: me.devTools, logout, reboot } : null), [me, logout, reboot]);
 
   if (phase === 'boot') return <Boot ready={me !== undefined} onDone={onBootDone} />;
 

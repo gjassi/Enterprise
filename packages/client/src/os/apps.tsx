@@ -4,6 +4,7 @@ import { registerSizing } from './store';
 import { EnterpriseApp } from '../enterprise/EnterpriseApp';
 import { Settings } from './settings/Settings';
 import { BrowserApp } from '../browser/BrowserApp';
+import { WalletApp } from '../wallet/WalletApp';
 
 /** What every app receives from its window. */
 export interface AppProps {
@@ -44,6 +45,14 @@ const NavigatorIcon = () => (
   </svg>
 );
 
+const BankIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
+    <path d="M3 9.5L12 4l9 5.5" />
+    <path d="M5 10.5v7M9.7 10.5v7M14.3 10.5v7M19 10.5v7" />
+    <path d="M3 20.5h18" />
+  </svg>
+);
+
 export const APPS: Record<AppId, AppDef> = {
   enterprise: {
     id: 'enterprise',
@@ -71,6 +80,15 @@ export const APPS: Record<AppId, AppDef> = {
     component: BrowserApp,
     defaultSize: { w: 1180, h: 760 },
     minSize: { w: 480, h: 320 },
+  },
+  wallet: {
+    id: 'wallet',
+    title: 'CosmoBank',
+    label: 'CosmoBank',
+    Icon: BankIcon,
+    component: WalletApp,
+    defaultSize: { w: 760, h: 560 },
+    minSize: { w: 460, h: 320 },
   },
 };
 

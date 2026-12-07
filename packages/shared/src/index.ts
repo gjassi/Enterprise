@@ -7,3 +7,4 @@ export * from './types.js';
 export * from './vars.js';
 export * from './os.js';
 export * from './browser.js';
+export * from './wallet.js';

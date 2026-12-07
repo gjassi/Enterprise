@@ -3,7 +3,7 @@
  * with sanitizeOsState so a bad or stale payload can never break the desktop.
  */
 
-export const APP_IDS = ['enterprise', 'settings', 'browser'] as const;
+export const APP_IDS = ['enterprise', 'settings', 'browser', 'wallet'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 export const THEMES = ['default', 'beige', 'scifi'] as const;

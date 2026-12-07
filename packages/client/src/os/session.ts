@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react';
 
 export interface Session {
   email: string;
+  /** DEV_TOOLS is on: apps may show developer-only controls. */
+  devTools: boolean;
   logout: () => Promise<void>;
   /** Save, then replay the boot sequence and re-enter the desktop. */
   reboot: () => Promise<void>;

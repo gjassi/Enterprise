@@ -134,6 +134,21 @@ Measured in Chrome (headless, 1440×900 at 2×, real mouse input over the DevToo
 
 The game's background refreshes render as React transitions, so a poll landing mid-drag is rendered in yielding slices instead of one 60 ms block.
 
+## CosmoBank (personal CosmoCoin account)
+
+A COS-9 app holding the user's personal **CosmoCoin (CC)** account, separate from company credits: neither can be moved into the other, and it survives bankruptcy and dissolving. Open it from the desktop, click **Open account**, and the opening deposit (CC 100.00) is credited. The window shows the account number, balance and a statement (newest first, 50 at a time), refreshing every 15 s while it's in front.
+
+- **Units.** Amounts are integer minor units everywhere (1 CC = 100); only `formatCC` turns them into text. Rules and labels live in `packages/shared/src/wallet.ts`.
+- **One way in.** `packages/server/src/wallet/ledger.ts` is the only code that changes a balance: `post(tx, userId, { amount, kind, memo, ref })`. It locks the account row, refuses anything that would go below zero (the database also checks), and writes an append-only statement line with the balance after it. A `ref` makes a posting idempotent per user. Callers pass their own transaction, so a purchase commits together with what it buys.
+- **Adding a feature that earns or spends CC:** add its entry kind to `WALLET_KINDS`, work out the amount however you like (a fixed price today, a dynamic one later: the ledger only sees the number), call `post` inside your transaction, then call `refreshWallet()` on the client.
+- **Dev tools.** With `DEV_TOOLS=true` the app shows a DEV row to credit or debit by hand (`POST /api/wallet/adjust`, not registered otherwise).
+
+| Endpoint | |
+| --- | --- |
+| `GET /api/wallet?before=<id>` | Account (or null) and a page of entries |
+| `POST /api/wallet/open` | Open the account; opening twice changes nothing |
+| `POST /api/wallet/adjust` | Dev only: `{ amount, memo }`, amount in minor units |
+
 ## COSMOS Navigator (real browser, `browser` branch)
 
 A third COS-9 app: a real Chromium running in Docker, streamed into its window. A personal experiment, separate from the game (which will get a fictional in-universe web later).

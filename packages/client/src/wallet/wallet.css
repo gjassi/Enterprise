@@ -1,0 +1,47 @@
+/* CosmoBank. Colours come from the COS-9 theme variables (os/themes.css). */
+.cc-app {
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
+  background: var(--panel-bg); color: var(--panel-fg); font-family: var(--font-ui); font-size: 0.92rem;
+}
+.cc-center { align-items: center; justify-content: center; padding: 1.5rem; }
+.cc-pad { padding: 0 1.2rem; }
+.cc-dim { color: var(--panel-dim); }
+.cc-error { color: var(--ctl-close-hover, #d9534f); margin: 0.6rem 0; }
+.cc-brand { color: var(--panel-dim); font-size: 0.78rem; letter-spacing: 0.18em; }
+
+.cc-welcome { max-width: 30rem; }
+.cc-welcome h2 { font-weight: normal; font-size: 1.25rem; margin: 0.4rem 0 1rem; }
+.cc-welcome p { line-height: 1.5; margin: 0 0 0.8rem; }
+.cc-primary { margin-top: 0.4rem; border-color: var(--panel-accent); }
+
+.cc-head {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap;
+  padding: 1rem 1.2rem; border-bottom: 1px solid var(--panel-edge); flex: none;
+}
+.cc-meta { display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.8rem; margin: 0.6rem 0 0; font-size: 0.85rem; }
+.cc-meta dt { color: var(--panel-dim); }
+.cc-meta dd { margin: 0; }
+.cc-balance { text-align: right; }
+.cc-balance span { display: block; color: var(--panel-dim); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.12em; }
+.cc-balance strong { display: block; font-size: 1.9rem; font-weight: normal; color: var(--panel-accent); font-variant-numeric: tabular-nums; }
+
+.cc-dev { display: flex; gap: 0.5rem; align-items: center; padding-top: 0.7rem; padding-bottom: 0.2rem; flex: none; }
+.cc-dev input {
+  background: transparent; color: var(--panel-fg); border: 1px solid var(--panel-edge); padding: 0.35rem 0.5rem;
+  font: inherit; min-width: 0; flex: 1;
+}
+.cc-dev input:focus { outline: none; border-color: var(--panel-accent); }
+
+.cc-statement { flex: 1; min-height: 0; overflow: auto; padding: 0.6rem 1.2rem 1.2rem; }
+.cc-statement table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.cc-statement th {
+  position: sticky; top: 0; background: var(--panel-bg); text-align: left; font-weight: normal;
+  color: var(--panel-dim); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.1em;
+  padding: 0.45rem 0.5rem; border-bottom: 1px solid var(--panel-edge);
+}
+.cc-statement td { padding: 0.45rem 0.5rem; border-bottom: 1px solid color-mix(in srgb, var(--panel-edge) 55%, transparent); vertical-align: top; }
+.cc-statement .num { text-align: right; white-space: nowrap; }
+.cc-statement .credit { color: var(--panel-accent); }
+.cc-date { white-space: nowrap; color: var(--panel-dim); }
+.cc-memo { color: var(--panel-dim); }
+.cc-more { margin-top: 0.8rem; }

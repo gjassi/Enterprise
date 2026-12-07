@@ -1,4 +1,5 @@
-import { customType, pgTable, serial, integer, text, timestamp, real, boolean, jsonb, index, primaryKey } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
+import { bigint, bigserial, customType, pgTable, serial, integer, text, timestamp, real, boolean, jsonb, index, primaryKey, uniqueIndex, check } from 'drizzle-orm/pg-core';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -263,3 +264,31 @@ export const osWallpapers = pgTable('os_wallpapers', {
   data: bytea('data').notNull(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
+
+/** Personal CosmoCoin account, one per user. Amounts in CC minor units. Change it only through wallet/ledger.ts. */
+export const walletAccounts = pgTable(
+  'wallet_accounts',
+  {
+    userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+    number: text('number').notNull().unique(),
+    balance: bigint('balance', { mode: 'number' }).notNull().default(0),
+    openedAt: ts('opened_at').notNull(),
+  },
+  (t) => [check('wallet_balance_not_negative', sql`${t.balance} >= 0`)],
+);
+
+/** Append-only statement lines. ref makes a posting idempotent per user (null = always post). */
+export const walletEntries = pgTable(
+  'wallet_entries',
+  {
+    id: bigserial('id', { mode: 'number' }).primaryKey(),
+    userId: integer('user_id').notNull().references(() => walletAccounts.userId, { onDelete: 'cascade' }),
+    amount: bigint('amount', { mode: 'number' }).notNull(),
+    balanceAfter: bigint('balance_after', { mode: 'number' }).notNull(),
+    kind: text('kind').notNull(),
+    memo: text('memo').notNull().default(''),
+    ref: text('ref'),
+    at: ts('at').notNull(),
+  },
+  (t) => [index('wallet_entries_user_idx').on(t.userId, t.id), uniqueIndex('wallet_entries_ref_idx').on(t.userId, t.ref)],
+);

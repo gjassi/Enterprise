@@ -9,6 +9,7 @@ import { getScale } from './game/time.js';
 import { devToolsEnabled } from './game/dev.js';
 import { users } from './db/schema.js';
 import { registerOsRoutes } from './os.js';
+import { registerWalletRoutes } from './wallet/routes.js';
 import { browserEnabled } from './browser/host.js';
 import { registerBrowserRoutes } from './browser/routes.js';
 
@@ -99,6 +100,7 @@ app.get('/api/me', async (req, reply) => {
 });
 
 registerOsRoutes(app, requireUser);
+registerWalletRoutes(app, requireUser);
 if (browserEnabled()) await registerBrowserRoutes(app);
 return app;
 }
