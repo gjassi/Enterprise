@@ -292,3 +292,30 @@ export const walletEntries = pgTable(
   },
   (t) => [index('wallet_entries_user_idx').on(t.userId, t.id), uniqueIndex('wallet_entries_ref_idx').on(t.userId, t.ref)],
 );
+
+/** Sticky notes on the COS-9 desktop. */
+export const notes = pgTable(
+  'notes',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    text: text('text').notNull().default(''),
+    x: integer('x').notNull(),
+    y: integer('y').notNull(),
+    color: text('color').notNull(),
+    updatedAt: ts('updated_at').notNull().defaultNow(),
+  },
+  (t) => [index('notes_user_idx').on(t.userId)],
+);
+
+/** Customs items a user has bought (see shared/src/customs.ts). price is what was paid, in CC minor units. */
+export const ownedItems = pgTable(
+  'owned_items',
+  {
+    userId: integer('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+    itemId: text('item_id').notNull(),
+    price: bigint('price', { mode: 'number' }).notNull(),
+    boughtAt: ts('bought_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
+);

@@ -1,0 +1,23 @@
+/* Customs. Colours come from the COS-9 theme variables (os/themes.css). */
+.cu-app { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--panel-bg); color: var(--panel-fg); font-family: var(--font-ui); font-size: 0.9rem; }
+.cu-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; padding: 1rem 1.2rem 0.8rem; border-bottom: 1px solid var(--panel-edge); flex: none; }
+.cu-brand { letter-spacing: 0.22em; font-size: 1.05rem; color: var(--panel-accent); }
+.cu-sub, .cu-dim { color: var(--panel-dim); font-size: 0.8rem; }
+.cu-sub { margin-top: 0.2rem; }
+.cu-bal { font-variant-numeric: tabular-nums; color: var(--panel-accent); white-space: nowrap; }
+.cu-pad { padding: 1rem 1.2rem; }
+.cu-error { color: var(--ctl-close-hover, #d9534f); margin: 0.7rem 1.2rem 0; }
+
+.cu-grid { list-style: none; margin: 0; padding: 1rem 1.2rem 1.4rem; overflow: auto; flex: 1; min-height: 0;
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; align-content: start; }
+.cu-item { border: 1px solid var(--panel-edge); display: flex; flex-direction: column; }
+.cu-preview { position: relative; height: 6.5rem; overflow: hidden; border-bottom: 1px solid var(--panel-edge); }
+.cu-swatch { position: absolute; inset: 0; display: flex; }
+.cu-swatch > span { flex: 1; }
+.cu-name { padding: 0.55rem 0.7rem 0; }
+.cu-kind { color: var(--panel-dim); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.1em; margin-left: 0.3rem; }
+.cu-blurb { margin: 0.3rem 0.7rem 0; color: var(--panel-dim); font-size: 0.82rem; line-height: 1.4; flex: 1; }
+.cu-action { display: flex; align-items: center; justify-content: flex-end; gap: 0.6rem; padding: 0.6rem 0.7rem 0.7rem; }
+.cu-owned { margin-right: auto; color: var(--panel-accent); font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.cu-confirm { display: flex; gap: 0.4rem; }
+.cu-primary { border-color: var(--panel-accent); }

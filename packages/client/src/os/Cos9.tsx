@@ -11,6 +11,8 @@ import { useDocumentVisible } from './fullscreen';
 import './apps';
 import { wallet } from '../wallet/store';
 import { cancelAll as cancelDownloads } from '../cosmostore/installer';
+import { flushNotes, resetNotes } from '../notes/store';
+import { resetCustoms } from '../customs/store';
 
 export interface Me {
   user: { email: string };
@@ -91,6 +93,7 @@ export function Cos9() {
   const onBootDone = useCallback(() => setPhase(me ? 'desktop' : 'locked'), [me]);
 
   const logout = useCallback(async () => {
+    await flushNotes();
     await flushOsState();
     stopPersistence();
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
@@ -98,12 +101,15 @@ export function Cos9() {
     gameClock.set({ active: false, foundedAt: 0, timeScale: 1, offset: 0 });
     wallet.set({ view: null, error: '' });
     cancelDownloads();
+    resetNotes();
+    resetCustoms();
     setMe(null);
     setPhase('locked');
   }, []);
 
   const reboot = useCallback(async () => {
     cancelDownloads();
+    await flushNotes();
     await flushOsState();
     stopPersistence();
     setMe(undefined);

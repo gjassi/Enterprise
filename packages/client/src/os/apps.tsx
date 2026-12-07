@@ -7,6 +7,9 @@ import { BrowserApp } from '../browser/BrowserApp';
 import { WalletApp } from '../wallet/WalletApp';
 import { StoreApp } from '../cosmostore/StoreApp';
 import { CometApp } from '../comet/CometApp';
+import { NotesApp } from '../notes/NotesApp';
+import { CustomsApp } from '../customs/CustomsApp';
+import { StaticApp } from '../static/StaticApp';
 
 /** What every app receives from its window. */
 export interface AppProps {
@@ -69,6 +72,29 @@ const CometIcon = () => (
   </svg>
 );
 
+const NotesIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+    <path d="M4 4h16v11l-5 5H4z" />
+    <path d="M15 20v-5h5" />
+    <path d="M8 9h8M8 12.5h5" strokeLinecap="square" />
+  </svg>
+);
+const CustomsIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round">
+    <path d="M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-1 .8-1.7 1.9-1.7H17a3.5 3.5 0 0 0 3.5-3.5c0-4.2-3.8-7.5-8.5-7.5z" />
+    <circle cx="7.8" cy="11" r="1.1" fill="currentColor" stroke="none" />
+    <circle cx="10.5" cy="7.4" r="1.1" fill="currentColor" stroke="none" />
+    <circle cx="15" cy="7.6" r="1.1" fill="currentColor" stroke="none" />
+  </svg>
+);
+const StaticIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="3.5" y="5" width="17" height="12.5" />
+    <path d="M9 21h6M12 17.5V21" />
+    <path d="M6.5 8.5h2M11 8.5h1.5M15 8.5h2.5M6.5 11.5h3.5M12.5 11.5h1M16 11.5h1.5M6.5 14.5h1.5M10.5 14.5h3M15.5 14.5h2" strokeWidth="1.6" />
+  </svg>
+);
+
 export const APPS: Record<AppId, AppDef> = {
   enterprise: {
     id: 'enterprise',
@@ -114,6 +140,33 @@ export const APPS: Record<AppId, AppDef> = {
     component: CometApp,
     defaultSize: { w: 760, h: 540 },
     minSize: { w: 420, h: 320 },
+  },
+  notes: {
+    id: 'notes',
+    title: 'Sticky Notes',
+    label: 'Sticky\nNotes',
+    Icon: NotesIcon,
+    component: NotesApp,
+    defaultSize: { w: 460, h: 420 },
+    minSize: { w: 320, h: 260 },
+  },
+  customs: {
+    id: 'customs',
+    title: 'Customs',
+    label: 'Customs',
+    Icon: CustomsIcon,
+    component: CustomsApp,
+    defaultSize: { w: 820, h: 600 },
+    minSize: { w: 480, h: 340 },
+  },
+  static: {
+    id: 'static',
+    title: 'Static',
+    label: 'Static',
+    Icon: StaticIcon,
+    component: StaticApp,
+    defaultSize: { w: 640, h: 560 },
+    minSize: { w: 360, h: 320 },
   },
   wallet: {
     id: 'wallet',

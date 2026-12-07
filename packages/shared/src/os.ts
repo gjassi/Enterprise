@@ -3,32 +3,36 @@
  * with sanitizeOsState so a bad or stale payload can never break the desktop.
  */
 
-export const APP_IDS = ['enterprise', 'settings', 'store', 'browser', 'wallet', 'comet'] as const;
+export const APP_IDS = ['enterprise', 'settings', 'store', 'browser', 'wallet', 'comet', 'notes', 'customs', 'static'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 /** Apps that come from CosmoStore: absent until installed, and removable there. Everything else is built in. */
-export const STORE_APPS = ['wallet', 'comet'] as const satisfies readonly AppId[];
+export const STORE_APPS = ['wallet', 'customs', 'notes', 'comet', 'static'] as const satisfies readonly AppId[];
 export type StoreAppId = (typeof STORE_APPS)[number];
 export const isStoreApp = (id: AppId): id is StoreAppId => (STORE_APPS as readonly string[]).includes(id);
 
-export const THEMES = ['default', 'beige', 'scifi'] as const;
+export const THEMES = ['default', 'beige', 'scifi', 'amber', 'ice'] as const;
 export type ThemeId = (typeof THEMES)[number];
 export const THEME_NAMES: Record<ThemeId, string> = {
   default: 'Default',
   beige: 'Beige/Grey 90s',
   scifi: 'Dark Sci-fi',
+  amber: 'Amber Phosphor',
+  ice: 'Ice Terminal',
 };
 
 /** UI scale presets: the only text-size control, for COS-9 and every app. */
 export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.5] as const;
 
-export const BUILTIN_WALLPAPERS = ['horizon', 'grid', 'dots', 'bands'] as const;
+export const BUILTIN_WALLPAPERS = ['horizon', 'grid', 'dots', 'bands', 'aurora', 'scanlines'] as const;
 export type WallpaperId = (typeof BUILTIN_WALLPAPERS)[number] | 'custom';
 export const WALLPAPER_NAMES: Record<(typeof BUILTIN_WALLPAPERS)[number], string> = {
   horizon: 'Horizon',
   grid: 'Neon Grid',
   dots: 'Halftone',
   bands: 'Chroma Bands',
+  aurora: 'Aurora',
+  scanlines: 'Scanlines',
 };
 
 export const WALLPAPER_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;

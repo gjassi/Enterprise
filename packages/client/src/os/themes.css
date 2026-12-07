@@ -197,3 +197,119 @@
   --term-danger: #ff4f7a;
   --term-glow: rgba(79, 227, 255, 0.35);
 }
+
+/* Amber Phosphor (Customs): warm amber monochrome on the same CRT hardware. */
+:root[data-theme='amber'], [data-theme='amber'] {
+  --desk-bg: #0d0b07;
+  --boot-bg: #000;
+  --boot-fg: #ffb000;
+  --boot-em: #fff1d6;
+  --boot-dim: #a86f00;
+
+  --bar-bg: #24231f;
+  --bar-fg: #d8d0b8;
+  --bar-edge: #c9c1a8;
+  --bar-hover: rgba(201, 193, 168, 0.14);
+  --bar-indicator: #ffb000;
+
+  --win-frame: #c9c1a8;
+  --win-frame-hi: #e4dcc4;
+  --win-frame-lo: #8c8572;
+  --win-title-bg: #2b2a26;
+  --win-title-fg: #ffb000;
+  --win-title-bg-inactive: #3a3933;
+  --win-title-fg-inactive: #8c8572;
+  --win-body-bg: #000;
+  --win-shadow: 0 0.6rem 1.8rem rgba(0, 0, 0, 0.55);
+  --ctl-bg: #c9c1a8;
+  --ctl-fg: #24231f;
+  --ctl-hover: #e4dcc4;
+  --ctl-close-hover: #d9534f;
+
+  --menu-bg: #e4dcc4;
+  --menu-fg: #24231f;
+  --menu-hover-bg: #24231f;
+  --menu-hover-fg: #ffb000;
+  --menu-edge: #8c8572;
+
+  --icon-fg: #fff1d6;
+  --icon-tile: #1f1a10;
+  --icon-tile-edge: #c9c1a8;
+  --icon-glyph: #ffb000;
+  --icon-label-bg: rgba(0, 0, 0, 0.55);
+  --icon-selected: rgba(255, 176, 0, 0.22);
+
+  --panel-bg: #100d07;
+  --panel-fg: #ffe3b0;
+  --panel-dim: #9a7a45;
+  --panel-edge: #4d3a1a;
+  --panel-accent: #ffb000;
+  --panel-accent-fg: #000;
+
+  --term-bg: #000;
+  --term-fg: #ffb000;
+  --term-dim: #a86f00;
+  --term-faint: #3d2a05;
+  --term-em: #fff1d6;
+  --term-warn: #ff7a1a;
+  --term-danger: #ff4d4d;
+  --term-glow: rgba(255, 176, 0, 0.35);
+}
+
+/* Ice Terminal (Customs): cold cyan phosphor with graphite hardware. */
+:root[data-theme='ice'], [data-theme='ice'] {
+  --desk-bg: #070b0e;
+  --boot-bg: #000;
+  --boot-fg: #5ee7ff;
+  --boot-em: #eafcff;
+  --boot-dim: #1d7f99;
+
+  --bar-bg: #1c1f22;
+  --bar-fg: #c7ced3;
+  --bar-edge: #9aa3aa;
+  --bar-hover: rgba(154, 163, 170, 0.14);
+  --bar-indicator: #5ee7ff;
+
+  --win-frame: #9aa3aa;
+  --win-frame-hi: #c7ced3;
+  --win-frame-lo: #5e676e;
+  --win-title-bg: #22272b;
+  --win-title-fg: #5ee7ff;
+  --win-title-bg-inactive: #30363a;
+  --win-title-fg-inactive: #5e676e;
+  --win-body-bg: #000;
+  --win-shadow: 0 0.6rem 1.8rem rgba(0, 0, 0, 0.55);
+  --ctl-bg: #9aa3aa;
+  --ctl-fg: #1c1f22;
+  --ctl-hover: #c7ced3;
+  --ctl-close-hover: #d9534f;
+
+  --menu-bg: #c7ced3;
+  --menu-fg: #1c1f22;
+  --menu-hover-bg: #1c1f22;
+  --menu-hover-fg: #5ee7ff;
+  --menu-edge: #5e676e;
+
+  --icon-fg: #eafcff;
+  --icon-tile: #111a20;
+  --icon-tile-edge: #9aa3aa;
+  --icon-glyph: #5ee7ff;
+  --icon-label-bg: rgba(0, 0, 0, 0.55);
+  --icon-selected: rgba(94, 231, 255, 0.22);
+
+  --panel-bg: #0a1014;
+  --panel-fg: #cdeff7;
+  --panel-dim: #5f8a96;
+  --panel-edge: #21404c;
+  --panel-accent: #5ee7ff;
+  --panel-accent-fg: #000;
+
+  --term-bg: #000;
+  --term-fg: #5ee7ff;
+  --term-dim: #1d7f99;
+  --term-faint: #0b3442;
+  --term-em: #eafcff;
+  --term-warn: #ffb000;
+  --term-danger: #ff4d4d;
+  --term-glow: rgba(94, 231, 255, 0.35);
+}

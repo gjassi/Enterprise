@@ -157,3 +157,5 @@ button, input { font: inherit; }
 .cos-error { color: var(--term-danger); font-size: 0.9rem; margin: 0.5rem 0 0; }
 .theme-swatch { display: flex; height: 100%; }
 .theme-swatch span { flex: 1; }
+.cos-tile.locked .cos-tile-preview { filter: grayscale(0.7) brightness(0.6); }
+.cos-tile-lock { display: block; color: var(--panel-dim); font-size: 0.75rem; margin-top: 0.1rem; }

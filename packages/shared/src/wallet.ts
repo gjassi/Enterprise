@@ -22,6 +22,7 @@ export const CC_MAX_POSTING = 1_000_000 * CC_UNITS;
 export const WALLET_KINDS = {
   opening: 'Opening deposit',
   adjustment: 'Adjustment',
+  purchase: 'Purchase',
 } as const;
 export type WalletKind = keyof typeof WALLET_KINDS;
 

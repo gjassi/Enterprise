@@ -12,6 +12,20 @@ const LISTING: Record<StoreAppId, { publisher: string; summary: string; uninstal
     summary: 'Your personal CosmoCoin account: balance, account details and a full statement. Separate from any company you run.',
     uninstallNote: 'Your account and balance are kept; reinstall to see them again.',
   },
+  customs: {
+    publisher: 'Cosmos Astro-Logic Corp.',
+    summary: 'Themes and wallpapers for COS-9, paid in CosmoCoin. Needs a CosmoBank account to buy.',
+    uninstallNote: 'Everything you bought stays yours and stays applied.',
+  },
+  notes: {
+    publisher: 'Paperweight Software',
+    summary: 'Sticky notes for your desktop. Drag them anywhere; they stay where you leave them.',
+    uninstallNote: 'Your notes are kept and come back if you reinstall.',
+  },
+  static: {
+    publisher: 'Halfbit Arcade',
+    summary: 'Clear a screen of static without touching a dead pixel. Numbers tell you how many are next door.',
+  },
   comet: {
     publisher: 'Halfbit Arcade',
     summary: 'Steer a comet through the dark, sweep up stardust and grow your tail. Don’t cross it.',

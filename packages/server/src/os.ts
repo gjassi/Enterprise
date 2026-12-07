@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { eq } from 'drizzle-orm';
-import { OS_STATE_MAX_BYTES, WALLPAPER_MAX_BYTES, WALLPAPER_TYPES, sanitizeOsState, sniffImageType, type OsState } from '@enterprise/shared';
+import { OS_STATE_MAX_BYTES, WALLPAPER_MAX_BYTES, WALLPAPER_TYPES, enforceOwnership, sanitizeOsState, sniffImageType, type OsState } from '@enterprise/shared';
+import { ownedIds } from './customs/routes.js';
 import { db } from './db/client.js';
 import { osState, osWallpapers } from './db/schema.js';
 
@@ -10,7 +11,7 @@ type RequireUser = (req: FastifyRequest, reply: FastifyReply) => Promise<number 
 export async function loadOsState(userId: number): Promise<OsState> {
   const [row] = await db.select().from(osState).where(eq(osState.userId, userId));
   const [wp] = await db.select({ updatedAt: osWallpapers.updatedAt }).from(osWallpapers).where(eq(osWallpapers.userId, userId));
-  return reconcile(sanitizeOsState(row?.state), wp?.updatedAt ?? null);
+  return enforceOwnership(reconcile(sanitizeOsState(row?.state), wp?.updatedAt ?? null), await ownedIds(db, userId));
 }
 
 /** The server owns wallpaperAt; "custom" falls back to a built-in if nothing was uploaded. */
@@ -35,7 +36,8 @@ export function registerOsRoutes(app: FastifyInstance, requireUser: RequireUser)
     if (!userId) return;
     if (!req.body || typeof req.body !== 'object' || !('state' in req.body)) return reply.code(400).send({ error: 'Expected { state }.' });
     const [wp] = await db.select({ updatedAt: osWallpapers.updatedAt }).from(osWallpapers).where(eq(osWallpapers.userId, userId));
-    const state = reconcile(sanitizeOsState(req.body.state), wp?.updatedAt ?? null);
+    // Paid themes and wallpapers only stick once bought in Customs.
+    const state = enforceOwnership(reconcile(sanitizeOsState(req.body.state), wp?.updatedAt ?? null), await ownedIds(db, userId));
     await db.insert(osState).values({ userId, state, updatedAt: new Date() })
       .onConflictDoUpdate({ target: osState.userId, set: { state, updatedAt: new Date() } });
     return { state };

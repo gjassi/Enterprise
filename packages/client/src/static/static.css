@@ -1,0 +1,44 @@
+/* Static. Colours come from the COS-9 theme variables (os/themes.css). */
+.sx-app {
+  --sx-cell: 1.75rem;
+  display: flex; flex-direction: column; height: 100%; min-height: 0;
+  background: var(--panel-bg); color: var(--panel-fg); font-family: var(--font-ui); font-size: 0.88rem;
+  user-select: none;
+}
+.sx-bar {
+  display: flex; align-items: center; gap: 0.9rem; padding: 0.45rem 0.8rem; flex: none; flex-wrap: wrap;
+  border-bottom: 1px solid var(--panel-edge);
+}
+.sx-seg { display: inline-flex; border: 1px solid var(--panel-edge); }
+.sx-seg button { background: none; border: 0; border-right: 1px solid var(--panel-edge); color: var(--panel-fg); padding: 0.25rem 0.6rem; cursor: pointer; font: inherit; }
+.sx-seg button:last-child { border-right: 0; }
+.sx-seg button.active { background: var(--panel-accent); color: var(--panel-accent-fg); }
+.sx-stat { font-variant-numeric: tabular-nums; color: var(--panel-accent); min-width: 3.2rem; }
+.sx-face {
+  font: inherit; letter-spacing: 0.15em; padding: 0.25rem 0.8rem; cursor: pointer; min-width: 8rem;
+  background: none; color: var(--panel-fg); border: 1px solid var(--panel-edge);
+}
+.sx-face:hover { border-color: var(--panel-accent); }
+.sx-face.sx-won { color: var(--panel-accent); border-color: var(--panel-accent); }
+.sx-face.sx-lost { color: var(--ctl-close-hover, #d9534f); border-color: var(--ctl-close-hover, #d9534f); }
+.sx-best { margin-left: auto; color: var(--panel-dim); font-size: 0.8rem; }
+
+.sx-stage { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 0.8rem; }
+.sx-grid { display: grid; gap: 2px; }
+.sx-cell {
+  width: var(--sx-cell); height: var(--sx-cell); padding: 0; border: 0; cursor: pointer;
+  font: inherit; font-size: 0.9rem; line-height: 1; color: var(--panel-fg);
+  /* Unopened cells are a little patch of static. */
+  background:
+    repeating-linear-gradient(0deg, color-mix(in srgb, var(--panel-fg) 10%, transparent) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--panel-fg) 7%, transparent) 0 1px, transparent 1px 2px),
+    color-mix(in srgb, var(--panel-edge) 70%, var(--panel-bg));
+}
+.sx-cell:hover:not(.open) { outline: 1px solid var(--panel-accent); outline-offset: -1px; }
+.sx-cell.open { background: color-mix(in srgb, var(--panel-edge) 22%, var(--panel-bg)); cursor: default; }
+.sx-cell.marked { color: var(--panel-accent); }
+.sx-cell.dead { color: var(--ctl-close-hover, #d9534f); }
+.sx-cell.hit { background: var(--ctl-close-hover, #d9534f); color: var(--panel-bg); }
+.sx-cell.n1 { color: var(--panel-accent); }
+.sx-cell.n2 { color: var(--panel-fg); }
+.sx-cell.n3, .sx-cell.n4, .sx-cell.n5, .sx-cell.n6, .sx-cell.n7, .sx-cell.n8 { color: var(--ctl-close-hover, #d9534f); font-weight: bold; }

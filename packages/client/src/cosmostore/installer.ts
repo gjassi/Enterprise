@@ -12,6 +12,9 @@ import { createStore, os, setInstalled } from '../os/store';
 const SIZE_KB: Record<StoreAppId, number> = {
   wallet: 5_800,
   comet: 2_300,
+  customs: 4_100,
+  notes: 1_200,
+  static: 1_700,
 };
 
 const LINE_KBPS = 950; // nominal download speed

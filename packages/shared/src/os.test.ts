@@ -82,3 +82,11 @@ test('an uninstalled store app leaves the desktop like a switched-off one', () =
   assert.equal(s.windows.comet?.open, false);
   assert.deepEqual(s.icons.store, { col: 0, row: 2 }, 'store takes a free cell');
 });
+
+test('paid themes and wallpapers fall back unless owned', async () => {
+  const { enforceOwnership } = await import('./customs.js');
+  const s = sanitizeOsState({ theme: 'ice', wallpaper: 'scanlines' });
+  assert.deepEqual([enforceOwnership(s, []).theme, enforceOwnership(s, []).wallpaper], ['default', 'horizon']);
+  const owned = enforceOwnership(s, ['theme.ice', 'wallpaper.scanlines']);
+  assert.equal(owned, s, 'unchanged state is returned as-is');
+});

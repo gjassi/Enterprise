@@ -136,7 +136,7 @@ The game's background refreshes render as React transitions, so a poll landing m
 
 ## CosmoStore and store apps
 
-Built-in apps (Enterprise Terminal, Settings, CosmoStore, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank and Comet) are absent until installed from CosmoStore, which is also the only place to uninstall them.
+Built-in apps (Enterprise Terminal, Settings, CosmoStore, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet and Static) are absent until installed from CosmoStore, which is also the only place to uninstall them.
 
 - **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`SIZE_KB` in `packages/client/src/cosmostore/installer.ts`, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
 - **State.** `installed` is part of the saved desktop state. When it changes the desktop is refitted with the same rule as feature flags: a removed app gives up its icon, pin and window (its size is kept); a new one takes the first empty cell.
@@ -144,6 +144,16 @@ Built-in apps (Enterprise Terminal, Settings, CosmoStore, and the Navigator when
 - **Adding a store app:** add its id to `APP_IDS` and `STORE_APPS`, its window to `APPS` (`packages/client/src/os/apps.tsx`), a size to `SIZE_KB` and a listing to `LISTING` (`cosmostore/StoreApp.tsx`).
 
 **Comet** is a small arcade game: steer with arrows or WASD, sweep up stardust to grow your tail, catch novas (worth five) before they fade, and don't cross your own tail. Edges wrap; it speeds up as you score. Space or P pauses, and it pauses itself when the window loses focus. The best score is kept in the browser.
+
+**Static** is a minesweeper-style game: clear a screen of static without touching a dead pixel. Click to clear, right-click to mark, click a number whose marks are all placed to clear around it. The first click is always safe. Three sizes; best time per size is kept in the browser.
+
+**Sticky Notes** puts paper notes on the desktop, under every window. New notes come from the app window or the desktop's right-click menu (placed where you clicked). Drag by the top strip, click the dot to change colour, × to delete (asks first if the note has text). Text saves 0.6 s after you stop typing. Notes are stored on the server (`notes` table, `/api/notes`, up to 40 notes of 2,000 characters), so uninstalling the app hides them without deleting them.
+
+**Customs** sells themes and wallpapers for CosmoCoin (`CUSTOMS_ITEMS` in `packages/shared/src/customs.ts`): Amber Phosphor and Ice Terminal (CC 40 each), Aurora and Scanlines (CC 15 each). A bought item is kept for good (`owned_items`) and can be applied from Customs or Settings, where unbought ones show a lock and price and open Customs when clicked.
+
+- **Pricing** goes through one function, `quote()` in `packages/server/src/customs/pricing.ts`. Today it returns the list price; making prices dynamic means changing only that function. The client sends the price it showed; if the quote has moved, nothing is charged and the request gets a 409 with fresh prices.
+- **Buying** grants the item and debits CosmoBank (`purchase` entry) in one transaction, so a refused payment grants nothing. It needs an open CosmoBank account.
+- **Enforced on the server:** saving desktop state with a theme or wallpaper you don't own falls back to Default/Horizon.
 
 ## CosmoBank (personal CosmoCoin account)
 

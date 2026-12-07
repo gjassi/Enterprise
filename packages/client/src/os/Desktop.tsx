@@ -1,13 +1,15 @@
 import { memo, useCallback, useEffect, useMemo, useRef, type PointerEvent as RPointerEvent } from 'react';
 import { APP_IDS, type AppId, type IconPos } from '@enterprise/shared';
 import { APPS } from './apps';
+import { NotesLayer } from '../notes/NotesLayer';
+import { createNote } from '../notes/store';
 import { Bar } from './Bar';
 import { ContextMenu } from './ContextMenu';
 import { ErrorBoundary } from './ErrorBoundary';
 import { enterFullscreen, exitFullscreen, isFullscreen, useDocumentVisible } from './fullscreen';
 import {
   closeApp, closeMenu, countRender, fitRect, focusApp, moveIcon, openApp, openMenu, os, pinApp,
-  promptFocus, selectIcon, useAvailable, ICON_CELL_REM, ICON_PAD_REM, iconGrid, topVisible, ui, unpinApp, useStore,
+  isAvailable, promptFocus, selectIcon, useAvailable, ICON_CELL_REM, ICON_PAD_REM, iconGrid, topVisible, ui, unpinApp, useStore,
 } from './store';
 import { WindowFrame } from './WindowFrame';
 
@@ -48,6 +50,7 @@ export function Desktop() {
     openMenu(e.clientX, e.clientY, [
       { label: full ? 'Exit full screen' : 'Enter full screen', action: () => { (full ? exitFullscreen() : enterFullscreen()).catch(() => {}); } },
       { label: 'Change wallpaper', action: () => { ui.set((u) => ({ ...u, settingsSection: 'appearance' })); openApp('settings'); } },
+      ...(isAvailable('notes') ? [{ label: 'New sticky note', action: () => { createNote(e.clientX, e.clientY); } }] : []),
     ]);
   }
 
@@ -56,6 +59,7 @@ export function Desktop() {
       <Wallpaper />
       <div className="cos-desk" onContextMenu={onDeskContext} onPointerDown={(e) => { if (e.target === e.currentTarget) selectIcon(null); }}>
         <DesktopIcons />
+        <DeskNotes />
         <Windows />
       </div>
       <Bar />
@@ -76,6 +80,12 @@ function focusTerminalPrompt(open: boolean): boolean {
   // The window may have just mounted or un-hidden; focus after it paints.
   requestAnimationFrame(() => promptFocus.current?.());
   return true;
+}
+
+/** Sticky notes sit on the desk while the Sticky Notes app is installed. */
+function DeskNotes() {
+  const available = useAvailable();
+  return available('notes') ? <NotesLayer /> : null;
 }
 
 /* ---------- Windows ---------- */
