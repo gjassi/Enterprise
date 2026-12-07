@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 export interface ConsoleLine { text: string; kind: 'in' | 'out' | 'err' | 'sys' }
 
-export function Terminal({ lines, onSubmit, complete, inputRef }: {
+export function Terminal({ lines, onSubmit, complete, inputRef, asking = false }: {
   lines: ConsoleLine[];
   onSubmit: (line: string) => void;
   complete: (line: string) => { line: string; options: string[] };
   inputRef: React.RefObject<HTMLInputElement | null>;
+  /** A y/n question is open: the prompt says so, and the answer stays out of history. */
+  asking?: boolean;
 }) {
   const [value, setValue] = useState('');
   const [history, setHistory] = useState<string[]>(() => JSON.parse(localStorage.getItem('enterprise.history') ?? '[]'));
@@ -25,6 +27,7 @@ export function Terminal({ lines, onSubmit, complete, inputRef }: {
       setCursor(null);
       setHint([]);
       if (!line) return;
+      if (asking && /^(y|yes|n|no)$/i.test(line)) return onSubmit(line);
       const next = [...history.filter((h) => h !== line), line].slice(-200);
       setHistory(next);
       localStorage.setItem('enterprise.history', JSON.stringify(next));
@@ -63,7 +66,7 @@ export function Terminal({ lines, onSubmit, complete, inputRef }: {
       </div>
       {hint.length > 0 && <div className="hint">{hint.join('   ')}</div>}
       <label className="prompt">
-        <span className="ps1">enterprise$</span>
+        <span className="ps1">{asking ? '(y/n)' : 'enterprise$'}</span>
         <input
           ref={inputRef}
           value={value}

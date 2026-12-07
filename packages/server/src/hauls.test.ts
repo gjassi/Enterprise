@@ -9,6 +9,7 @@ import { foundCompany, lockCompany, resolveCompany } from './game/engine.js';
 import { dayMs } from './game/time.js';
 
 let userId = 0;
+let companyId = 0;
 after(async () => {
   if (userId) await db.delete(users).where(eq(users.id, userId));
   await pool.end();
@@ -25,6 +26,7 @@ test('queue haul: starts when free, queues FIFO, removes by number, runs multi-s
   userId = u!.id;
   const t0 = new Date();
   const c = await db.transaction((tx) => foundCompany(tx, userId, 'Queue Logistics', t0));
+  companyId = c.id;
 
   // Two ready outposts with ore waiting, on different worlds.
   const [sys] = await db.select().from(systems).where(eq(systems.companyId, c.id));
@@ -40,9 +42,12 @@ test('queue haul: starts when free, queues FIFO, removes by number, runs multi-s
   assert.ok(r.ok, r.text);
   assert.match(r.text, /free, so the trip starts now/);
 
+  // A busy ship offers to queue instead; nothing is queued until the operator says yes.
   r = await cmd('haul ship-1 outpost-1 station-alpha');
-  assert.equal(r.ok, false);
-  assert.match(r.text, /busy.*queue haul/);
+  assert.ok(r.ok, r.text);
+  assert.match(r.text, /ship-1 is busy/);
+  assert.deepEqual(r.prompt, { question: 'Queue this trip for ship-1 (outpost-1 -> station-alpha)? (y/n)', yes: 'queue haul ship-1 outpost-1 station-alpha' });
+  assert.equal((await db.select().from(haulQueue).where(eq(haulQueue.companyId, c.id))).length, 0);
 
   assert.match((await cmd('queue haul ship-1 outpost-2 station-alpha')).text, /position 1/);
   assert.match((await cmd('queue haul ship-1 outpost-1 station-alpha')).text, /position 2/);
@@ -82,4 +87,35 @@ test('queue haul: starts when free, queues FIFO, removes by number, runs multi-s
   assert.deepEqual(ship!.cargo, {});
   const held = await db.select().from(inventory).where(eq(inventory.companyId, c.id));
   assert.ok(held.reduce((n, h) => n + h.qty, 0) > 150, 'several trips worth of ore delivered');
+});
+
+test('a leading count repeats trips, and a busy haul asks before queueing them', async () => {
+  const [ship] = await db.select().from(ships).where(and(eq(ships.companyId, companyId), eq(ships.handle, 'ship-1')));
+  const queueLen = async () => (await db.select().from(haulQueue).where(eq(haulQueue.shipId, ship!.id))).length;
+
+  let r = await cmd('3 queue haul ship-1 outpost-1 station-alpha');
+  assert.ok(r.ok, r.text);
+  assert.match(r.text, /free, so the first trip starts now/);
+  assert.match(r.text, /Queued 2 trips for ship-1 at positions 1-2/);
+
+  r = await cmd('2 haul ship-1 outpost-1 station-alpha');
+  assert.ok(r.ok, r.text);
+  assert.match(r.text, /busy with 2 trip\(s\) already queued/);
+  assert.equal(r.prompt?.yes, '2 queue haul ship-1 outpost-1 station-alpha');
+  assert.match(r.prompt!.question, /^Queue 2 trips for ship-1/);
+  assert.equal(await queueLen(), 2, 'asking queues nothing');
+  assert.match((await cmd(r.prompt!.yes)).text, /Queued 2 trips for ship-1 at positions 3-4/);
+  assert.equal(await queueLen(), 4);
+
+  // No question about a trip that could never run.
+  r = await cmd('haul ship-1 outpost-9 station-alpha');
+  assert.equal(r.ok, false);
+  assert.equal(r.prompt, undefined);
+
+  for (const bad of ['3 fleet buy hauler', '3 queue ship-1', '0 queue haul ship-1 outpost-1 station-alpha', '21 haul ship-1 outpost-1 station-alpha']) {
+    r = await cmd(bad);
+    assert.equal(r.ok, false, bad);
+  }
+  assert.equal(await queueLen(), 4);
+  assert.match((await cmd('queue clear ship-1')).text, /Cleared 4/);
 });

@@ -117,4 +117,6 @@ export interface HistoryView {
 export interface CommandResult {
   ok: boolean;
   output: string[];
+  /** A yes/no question for the console. Answering y runs `yes`; n (or any other command) drops it. */
+  prompt?: { question: string; yes: string };
 }

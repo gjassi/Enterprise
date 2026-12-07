@@ -10,8 +10,8 @@ export const COMMANDS: CommandSpec[] = [
   { name: 'survey', usage: 'survey send <probe> <world> | survey list', summary: 'Send a probe to scan a world, or list scan reports.' },
   { name: 'claim', usage: 'claim <world>/deposit-<n>', summary: 'Licence a surveyed deposit.' },
   { name: 'outpost', usage: 'outpost build <world>/deposit-<n> | outpost list', summary: 'Build a mining outpost on a claimed deposit.' },
-  { name: 'haul', usage: 'haul <ship> <outpost>[,<outpost>...] <station>', summary: 'Fly a free hauler through one or more outposts, loading ore, then deliver to a station.' },
-  { name: 'queue', usage: 'queue [ship] | queue haul <ship> <outpost>[,...] <station> | queue remove <ship> <n> | queue clear <ship>', summary: 'Queue trips for a hauler (FIFO; starts at once if free), view queues, or remove trips.' },
+  { name: 'haul', usage: '[n] haul <ship> <outpost>[,<outpost>...] <station>', summary: 'Fly a hauler through one or more outposts, loading ore, then deliver to a station. If the ship is busy, offers to queue the trip (y/n). A leading n runs the trip n times.' },
+  { name: 'queue', usage: 'queue [ship] | [n] queue haul <ship> <outpost>[,...] <station> | queue remove <ship> <n> | queue clear <ship>', summary: 'Queue trips for a hauler (FIFO; starts at once if free), view queues, or remove trips. "3 queue haul ..." queues the trip 3 times.' },
   { name: 'fleet', usage: 'fleet [list] | fleet buy <hauler|probe>', summary: 'Show ships or buy one.' },
   { name: 'market', usage: 'market [station] | market sell <commodity> <qty|all> [station]', summary: 'Show prices or sell cargo held at a station.' },
   { name: 'finance', usage: 'finance | finance loan <amount> | finance repay <amount>', summary: 'Ledger summary, borrow or repay.' },
@@ -23,6 +23,9 @@ export const COMMANDS: CommandSpec[] = [
   { name: 'vars', usage: 'vars', summary: 'List your saved names and their values.' },
   { name: 'timescale', usage: 'timescale [multiplier]', summary: 'Show the game speed, or change it (dev builds only).' },
 ];
+
+/** Most times one line can repeat a trip, as in "5 queue haul ...". */
+export const MAX_REPEAT = 20;
 
 /** Commands handled entirely in the browser. */
 export const CLIENT_COMMANDS: CommandSpec[] = [

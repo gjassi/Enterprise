@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import {
-  COMMANDS, COMMODITIES, COSTS, DURATIONS, RATINGS, SHIP_CLASSES, checkVarName, expandVars, isReadOnly, tokenize,
+  COMMANDS, COMMODITIES, COSTS, DURATIONS, MAX_REPEAT, RATINGS, SHIP_CLASSES, checkVarName, expandVars, isReadOnly, tokenize,
   type Commodity, type CommandResult, type ShipClass,
 } from '@enterprise/shared';
 import { db, type Tx } from '../db/client.js';
@@ -28,6 +28,10 @@ interface Ctx {
   company: Company | null;
   now: Date;
   out: string[];
+  /** Repeat count from a leading number, as in "3 queue haul ...". 1 when absent. */
+  count: number;
+  /** Set by a command that asks the operator a y/n question. */
+  prompt?: CommandResult['prompt'];
 }
 type Handler = (ctx: Ctx, args: string[]) => Promise<void>;
 
@@ -39,6 +43,26 @@ function need(ctx: Ctx): Company {
 const eta = (realMs: number) => `${fmtGameDuration(realMs)} game time${getScale() !== 1 ? ` (~${Math.max(1, Math.round(realMs / 1000))}s real)` : ''}`;
 const dispatched = (ship: string, route: Route, l: Launch) =>
   `${ship} dispatched: ${routeText(route)}. Fuel ${fmtCr(l.cost)}. Delivery in ~${eta(gm(l.minutes))}.`;
+/** Queue the trip ctx.count times. A free ship with an empty queue starts the first one now. */
+async function queueTrips(ctx: Ctx, c: Company, ship: Awaited<ReturnType<typeof findHauler>>, route: Route) {
+  await validateRoute(ctx.tx, c.id, route);
+  const queued = await queuedTrips(ctx.tx, ship.id);
+  let toQueue = ctx.count;
+  if (ship.status === 'idle' && !queued.length) {
+    const launch = await startHaul(ctx.tx, c.id, ship, route, ctx.now);
+    ctx.out.push(`${ship.handle} was free, so the ${ctx.count > 1 ? 'first ' : ''}trip starts now.`, dispatched(ship.handle, route, launch));
+    if (!--toQueue) return;
+  }
+  const row = { companyId: c.id, shipId: ship.id, stops: route.stops, station: route.station, createdAt: ctx.now };
+  await ctx.tx.insert(haulQueue).values(Array.from({ length: toQueue }, () => row));
+  // Defensive: an idle ship with a backlog should never sit still.
+  if (ship.status === 'idle' && toQueue === ctx.count) await startNextQueued(ctx.tx, c.id, ship.id, ctx.now);
+  const first = queued.length + 1;
+  ctx.out.push(toQueue === 1
+    ? `Queued for ${ship.handle} at position ${first}: ${routeText(route)}. Fuel is paid when the trip starts.`
+    : `Queued ${toQueue} trips for ${ship.handle} at positions ${first}-${first + toQueue - 1}: ${routeText(route)}. Fuel is paid as each trip starts.`);
+}
+
 const table = (rows: string[][]) => {
   const widths = rows[0]!.map((_, i) => Math.max(...rows.map((r) => (r[i] ?? '').length)));
   return rows.map((r) => r.map((cell, i) => cell.padEnd(widths[i]!)).join('  ').trimEnd());
@@ -189,7 +213,19 @@ const handlers: Record<string, Handler> = {
     const c = need(ctx);
     const { ship: handle, route } = parseRoute(args);
     const ship = await findHauler(ctx.tx, c.id, handle);
-    if (ship.status !== 'idle') throw new GameError(`${ship.handle} is busy. Use "queue haul ${args.join(' ')}" to run it next.`);
+    if (ship.status !== 'idle') {
+      // Check the route now, so the operator is never asked about a trip that can't run.
+      await validateRoute(ctx.tx, c.id, route);
+      const queued = (await queuedTrips(ctx.tx, ship.id)).length;
+      const n = ctx.count;
+      ctx.out.push(`${ship.handle} is busy${queued ? ` with ${queued} trip(s) already queued` : ''}.`);
+      ctx.prompt = {
+        question: `Queue ${n > 1 ? `${n} trips` : 'this trip'} for ${ship.handle} (${routeText(route)})? (y/n)`,
+        yes: `${n > 1 ? `${n} ` : ''}queue haul ${args.join(' ')}`,
+      };
+      return;
+    }
+    if (ctx.count > 1) return queueTrips(ctx, c, ship, route);
     const launch = await startHaul(ctx.tx, c.id, ship, route, ctx.now);
     ctx.out.push(dispatched(ship.handle, route, launch));
   },
@@ -198,18 +234,7 @@ const handlers: Record<string, Handler> = {
     const c = need(ctx);
     if (sub === 'haul') {
       const { ship: handle, route } = parseRoute(args);
-      const ship = await findHauler(ctx.tx, c.id, handle);
-      await validateRoute(ctx.tx, c.id, route);
-      const queued = await queuedTrips(ctx.tx, ship.id);
-      if (ship.status === 'idle' && !queued.length) {
-        const launch = await startHaul(ctx.tx, c.id, ship, route, ctx.now);
-        return void ctx.out.push(`${ship.handle} was free, so the trip starts now.`, dispatched(ship.handle, route, launch));
-      }
-      await ctx.tx.insert(haulQueue).values({ companyId: c.id, shipId: ship.id, stops: route.stops, station: route.station, createdAt: ctx.now });
-      // Defensive: an idle ship with a backlog should never sit still.
-      if (ship.status === 'idle') await startNextQueued(ctx.tx, c.id, ship.id, ctx.now);
-      ctx.out.push(`Queued for ${ship.handle} at position ${queued.length + 1}: ${routeText(route)}. Fuel is paid when the trip starts.`);
-      return;
+      return queueTrips(ctx, c, await findHauler(ctx.tx, c.id, handle), route);
     }
     if (sub === 'remove' || sub === 'rm' || sub === 'clear') {
       const [handle, nStr] = args;
@@ -459,8 +484,19 @@ async function outpostRows(tx: Tx, companyId: number) {
 export async function executeCommand(userId: number, raw: string, opts: { readOnly?: boolean } = {}): Promise<CommandResult> {
   raw = raw.trim();
   const line = expandVars(raw, await loadVars(userId));
-  const [name, ...args] = tokenize(line);
+  let [name, ...args] = tokenize(line);
   if (!name) return { ok: true, output: [] };
+  // A leading number repeats a trip: "3 queue haul ..." or "3 haul ...".
+  let count = 1;
+  if (/^\d+$/.test(name)) {
+    count = Number(name);
+    [name, ...args] = args;
+    const what = name?.toLowerCase();
+    if (what !== 'haul' && !(what === 'queue' && args[0]?.toLowerCase() === 'haul')) {
+      return { ok: false, output: ['A leading number only repeats trips: "3 queue haul <ship> <route> <station>" or "3 haul ...".'] };
+    }
+    if (count < 1 || count > MAX_REPEAT) return { ok: false, output: [`Repeat between 1 and ${MAX_REPEAT} times.`] };
+  }
   const handler = handlers[name.toLowerCase()];
   if (!handler) return { ok: false, output: [`Unknown command "${name}". Type "help".`] };
   if (opts.readOnly && !isReadOnly(line)) {
@@ -479,10 +515,11 @@ export async function executeCommand(userId: number, raw: string, opts: { readOn
   return db.transaction(async (tx) => {
     const now = new Date();
     const company = await prepare(tx, userId, now);
-    const ctx: Ctx = { raw, tx, userId, company, now, out: [] };
+    const ctx: Ctx = { raw, tx, userId, company, now, out: [], count };
     try {
-      await tx.transaction(async (sp) => handler({ ...ctx, tx: sp }, args));
-      return { ok: true, output: ctx.out };
+      const run = { ...ctx, tx };
+      await tx.transaction(async (sp) => { run.tx = sp; await handler(run, args); });
+      return { ok: true, output: run.out, ...(run.prompt ? { prompt: run.prompt } : {}) };
     } catch (err) {
       if (err instanceof GameError) return { ok: false, output: [err.message] };
       throw err;

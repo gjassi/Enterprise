@@ -52,6 +52,10 @@ export function Portal({ active, focused, onLogout, onExit, registerFocus }: Por
   const [crt, setCrt] = useState(() => localStorage.getItem('enterprise.crt') !== 'off');
   const [scaleDraft, setScaleDraft] = useState<string | null>(null);
   const seenMsg = useRef<number | null>(null);
+  // An open y/n question from the server. The ref is what run() reads; the state redraws the prompt.
+  const askRef = useRef<CommandResult['prompt'] | null>(null);
+  const [asking, setAsking] = useState(false);
+  const ask = useCallback((q: CommandResult['prompt'] | null) => { askRef.current = q; setAsking(!!q); }, []);
   const inputRef = useRef<HTMLInputElement>(null);
   const pageRef = useRef(page);
   pageRef.current = page;
@@ -136,6 +140,17 @@ export function Portal({ active, focused, onLogout, onExit, registerFocus }: Por
 
   const run = useCallback(async (typed: string) => {
     print('in', typed);
+    const pending = askRef.current;
+    if (pending) {
+      ask(null);
+      const a = typed.trim().toLowerCase();
+      if (a === 'n' || a === 'no') return print('out', 'Cancelled.');
+      if (a === 'y' || a === 'yes') {
+        print('sys', `-> ${pending.yes}`);
+        typed = pending.yes;
+      }
+      // Anything else drops the question and runs as a normal command.
+    }
     const line = expandVars(typed.trim(), varMap);
     const [name, ...rest] = line.split(/\s+/);
     const arg = rest.join(' ');
@@ -191,12 +206,16 @@ export function Portal({ active, focused, onLogout, onExit, registerFocus }: Por
     try {
       const r = await api.command(typed);
       print(r.ok ? 'out' : 'err', ...r.output);
+      if (r.prompt) {
+        print('out', r.prompt.question);
+        ask(r.prompt);
+      }
     } catch (e) {
       if (e instanceof Unauthorized) return onLogout();
       print('err', `!! ${(e as Error).message}`);
     }
     await refresh();
-  }, [print, refresh, onLogout, onExit, go, pins, unpin, varMap]);
+  }, [print, refresh, onLogout, onExit, go, pins, unpin, varMap, ask]);
 
   // Alt+1..7 switches panels while this window is in front. Esc/Ctrl+K are handled by COS-9.
   useEffect(() => {
@@ -223,19 +242,21 @@ export function Portal({ active, focused, onLogout, onExit, registerFocus }: Por
 
   const complete = useCallback((line: string) => {
     const parts = line.split(' ');
+    // A leading repeat count ("3 queue haul ...") completes like the command after it.
+    const words = /^\d+$/.test(parts[0]!) && parts.length > 1 ? parts.slice(1) : parts;
     const token = parts[parts.length - 1] ?? '';
     const comma = token.lastIndexOf(',');
     const head = comma >= 0 ? token.slice(0, comma + 1) : '';
     const last = token.slice(comma + 1);
-    const cmd = parts[0]!;
+    const cmd = words[0]!;
     const commandNames = [...COMMANDS, ...CLIENT_COMMANDS].map((c) => c.name);
-    const pool = parts.length === 1
+    const pool = words.length === 1
       ? [...commandNames, ...(state?.vars ?? []).map((v) => v.name)]
       : cmd === 'help' ? commandNames
       : cmd === 'unpin' ? ['*', ...pins]
       : cmd === 'open' ? [...PANELS, ...pins]
-      : cmd === 'pin' && parts.length === 2 ? commandNames
-      : [...(SUBCOMMANDS[cmd] ?? []), ...(SUBCOMMANDS[parts[1] ?? ''] ?? []), ...handles];
+      : cmd === 'pin' && words.length === 2 ? commandNames
+      : [...(SUBCOMMANDS[cmd] ?? []), ...(SUBCOMMANDS[words[1] ?? ''] ?? []), ...handles];
     const options = [...new Set(pool.filter((p) => p.toLowerCase().startsWith(last.toLowerCase())))];
     if (!options.length) return { line, options: [] };
     let prefix = options[0]!;
@@ -341,7 +362,7 @@ export function Portal({ active, focused, onLogout, onExit, registerFocus }: Por
           </div>
         ))}
       </aside>
-      <Terminal lines={lines} onSubmit={run} complete={complete} inputRef={inputRef} />
+      <Terminal lines={lines} onSubmit={run} complete={complete} inputRef={inputRef} asking={asking} />
     </div>
   );
 }
