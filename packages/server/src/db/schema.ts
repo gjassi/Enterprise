@@ -1,4 +1,4 @@
-import { pgTable, serial, integer, text, timestamp, real, boolean, jsonb, index, primaryKey } from 'drizzle-orm/pg-core';
+import { customType, pgTable, serial, integer, text, timestamp, real, boolean, jsonb, index, primaryKey } from 'drizzle-orm/pg-core';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -246,3 +246,20 @@ export const userVars = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.name] })],
 );
+
+const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => 'bytea' });
+
+/** COS-9 desktop state per user: icons, bar, windows, theme, scale (validated JSON). */
+export const osState = pgTable('os_state', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  state: jsonb('state').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
+
+/** One uploaded wallpaper per user, type-sniffed and size-capped on upload. */
+export const osWallpapers = pgTable('os_wallpapers', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  mime: text('mime').notNull(),
+  data: bytea('data').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});

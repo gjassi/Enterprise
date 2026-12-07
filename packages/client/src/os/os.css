@@ -1,0 +1,159 @@
+/*
+ * COS-9 chrome: desktop, icons, windows, bar, menus, boot, settings.
+ * Colours and metrics come from themes.css; nothing here hard-codes a palette.
+ * Performance notes:
+ *  - The wallpaper sits on its own compositor layer and is painted once.
+ *  - Windows use `contain` so their content can't trigger desktop-wide layout.
+ *  - A window being dragged gets will-change: transform only for the drag.
+ */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; overflow: hidden; }
+body { background: var(--desk-bg); color: var(--bar-fg); font: 1rem/1.4 var(--font-ui); -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; }
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ---------- Desktop ---------- */
+.cos { position: fixed; inset: 0; user-select: none; }
+.cos-wallpaper { position: absolute; inset: 0; transform: translateZ(0); contain: strict; }
+.cos-desk { position: absolute; left: 0; top: 0; right: 0; bottom: var(--bar-h); }
+.cos.locked .cos-desk { bottom: 0; }
+.cos.dragging, .cos.dragging * { cursor: inherit !important; }
+.cos.dragging .cos-window-body { pointer-events: none; }
+
+/* ---------- Desktop icons ---------- */
+.cos-icon {
+  position: absolute; left: 0; top: 0; width: var(--icon-cell); height: var(--icon-cell);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.35rem;
+  padding-top: 0.6rem; border: 1px solid transparent; border-radius: var(--radius); cursor: default;
+  color: var(--icon-fg); background: none; touch-action: none;
+}
+.cos-icon.selected { background: var(--icon-selected); border-color: var(--icon-selected); }
+.cos-icon.dragging { z-index: 5; opacity: 0.85; will-change: transform; }
+.cos-icon-label { font-size: 0.85rem; padding: 0.05rem 0.35rem; background: var(--icon-label-bg); border-radius: var(--radius); text-align: center; line-height: 1.25; }
+.cos-glyph { width: var(--icon-size); height: var(--icon-size); display: grid; place-items: center; background: var(--icon-tile); border: 2px solid var(--icon-tile-edge); border-radius: 0.35rem; color: var(--icon-glyph); }
+.cos-glyph svg { width: 62%; height: 62%; }
+.cos-glyph.small { width: 1.9rem; height: 1.9rem; border-width: 1px; border-radius: 0.25rem; }
+
+/* ---------- Windows ---------- */
+.cos-window {
+  position: absolute; left: 0; top: 0; display: flex; flex-direction: column;
+  background: var(--win-frame); padding: var(--frame-w);
+  border: 1px solid var(--win-frame-lo); border-top-color: var(--win-frame-hi); border-left-color: var(--win-frame-hi);
+  box-shadow: var(--win-shadow); border-radius: var(--radius);
+  contain: layout paint style;
+}
+.cos-window.moving { will-change: transform; }
+.cos-window.maximized { transform: none !important; width: 100% !important; height: 100% !important; border-radius: 0; box-shadow: none; }
+.cos-window.locked { transform: none !important; width: 100% !important; height: 100% !important; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+.cos-window.minimized { display: none; }
+.cos-titlebar {
+  flex: none; height: var(--title-h); display: flex; align-items: center; gap: 0.5rem; padding: 0 0.25rem 0 0.6rem;
+  background: var(--win-title-bg-inactive); color: var(--win-title-fg-inactive); cursor: default; touch-action: none;
+}
+.cos-window.focused .cos-titlebar { background: var(--win-title-bg); color: var(--win-title-fg); }
+.cos-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: 0.04em; }
+.cos-controls { display: flex; gap: 0.2rem; }
+.cos-ctl {
+  width: 1.45rem; height: 1.3rem; display: grid; place-items: center; padding: 0;
+  background: var(--ctl-bg); color: var(--ctl-fg); cursor: pointer;
+  border: 1px solid var(--win-frame-lo); border-top-color: var(--win-frame-hi); border-left-color: var(--win-frame-hi);
+}
+.cos-ctl:hover { background: var(--ctl-hover); }
+.cos-ctl.close:hover { background: var(--ctl-close-hover); color: #fff; }
+.cos-ctl svg { width: 0.7rem; height: 0.7rem; }
+.cos-window-body { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--win-body-bg); contain: strict; user-select: text; }
+.cos-resize { position: absolute; z-index: 2; touch-action: none; }
+.cos-resize.n { top: -4px; left: 6px; right: 6px; height: 8px; cursor: ns-resize; }
+.cos-resize.s { bottom: -4px; left: 6px; right: 6px; height: 8px; cursor: ns-resize; }
+.cos-resize.e { right: -4px; top: 6px; bottom: 6px; width: 8px; cursor: ew-resize; }
+.cos-resize.w { left: -4px; top: 6px; bottom: 6px; width: 8px; cursor: ew-resize; }
+.cos-resize.ne { right: -5px; top: -5px; width: 12px; height: 12px; cursor: nesw-resize; }
+.cos-resize.sw { left: -5px; bottom: -5px; width: 12px; height: 12px; cursor: nesw-resize; }
+.cos-resize.nw { left: -5px; top: -5px; width: 12px; height: 12px; cursor: nwse-resize; }
+.cos-resize.se { right: -5px; bottom: -5px; width: 12px; height: 12px; cursor: nwse-resize; }
+.cos-crash { padding: 1.5rem; color: var(--panel-fg); background: var(--panel-bg); height: 100%; }
+.cos-crash pre { white-space: pre-wrap; color: var(--panel-dim); font-size: 0.85rem; }
+
+/* ---------- Bottom bar ---------- */
+.cos-bar {
+  position: absolute; left: 0; right: 0; bottom: 0; height: var(--bar-h); z-index: 1000;
+  display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+  background: var(--bar-bg); color: var(--bar-fg); border-top: 2px solid var(--bar-edge);
+  padding: 0 0.8rem; contain: layout paint;
+}
+.cos-bar-brand { font-size: 0.8rem; letter-spacing: 0.25em; opacity: 0.55; white-space: nowrap; }
+.cos-bar-apps { display: flex; align-items: center; gap: 0.3rem; }
+.cos-bar-sep { width: 1px; height: 1.6rem; background: var(--bar-edge); opacity: 0.4; margin: 0 0.35rem; }
+.cos-bar-item {
+  position: relative; height: calc(var(--bar-h) - 0.6rem); min-width: 2.6rem; padding: 0 0.35rem;
+  display: grid; place-items: center; background: none; border: 0; border-radius: var(--radius);
+  color: inherit; cursor: default; touch-action: none; transition: transform 140ms ease;
+}
+.cos-bar-item:hover { background: var(--bar-hover); }
+.cos-bar-item.dragging { transition: none; z-index: 2; will-change: transform; }
+/* Open-app indicator: a short, quiet line; brighter and longer for the focused app. */
+.cos-bar-item::after {
+  content: ''; position: absolute; left: 50%; bottom: 0.12rem; width: 0; height: 2px; border-radius: 1px;
+  background: var(--bar-indicator); opacity: 0; transform: translateX(-50%); transition: width 160ms ease, opacity 160ms ease;
+}
+.cos-bar-item.open::after { width: 0.45rem; opacity: 0.55; }
+.cos-bar-item.focused::after { width: 1.1rem; opacity: 0.95; }
+.cos-bar-right { justify-self: end; display: flex; align-items: center; gap: 0.8rem; }
+.cos-clock { font-variant-numeric: tabular-nums; letter-spacing: 0.06em; white-space: nowrap; font-size: 0.9rem; }
+
+/* ---------- Context menu ---------- */
+.cos-menu {
+  position: fixed; z-index: 3000; min-width: 12rem; padding: 0.2rem;
+  background: var(--menu-bg); color: var(--menu-fg);
+  border: 1px solid var(--menu-edge); box-shadow: 0.2rem 0.2rem 0 rgba(0, 0, 0, 0.35);
+}
+.cos-menu button { display: block; width: 100%; text-align: left; padding: 0.35rem 0.8rem; background: none; border: 0; color: inherit; cursor: default; }
+.cos-menu button:hover:not(:disabled), .cos-menu button:focus-visible { background: var(--menu-hover-bg); color: var(--menu-hover-fg); outline: none; }
+.cos-menu button:disabled { opacity: 0.45; }
+.cos-menu hr { border: 0; border-top: 1px solid var(--menu-edge); margin: 0.2rem 0.3rem; opacity: 0.6; }
+
+/* ---------- Boot ---------- */
+.cos-boot {
+  position: fixed; inset: 0; z-index: 5000; background: var(--boot-bg); color: var(--boot-fg);
+  font: 1rem/1.55 var(--font-mono); display: flex; align-items: center; justify-content: center; cursor: default;
+}
+.cos-boot-inner { width: min(46rem, 92vw); white-space: pre; }
+.cos-boot .em { color: var(--boot-em); }
+.cos-boot .dim { color: var(--boot-dim); }
+.cos-boot .ok { color: var(--boot-em); }
+.cos-boot-line { min-height: 1.55em; }
+.cos-boot-line.hidden { visibility: hidden; }
+.cos-chips { display: flex; gap: 0.45rem; margin: 1.1rem 0 1.2rem; }
+.cos-chip { width: 1.6rem; height: 0.55rem; background: currentColor; opacity: 0.12; transition: opacity 220ms ease, box-shadow 220ms ease; }
+.cos-chip.on { opacity: 1; box-shadow: 0 0 0.6rem currentColor; }
+/* Settled: dimmed, no glow. Once pulsing, each chip glows in turn, slowly, on a loop. */
+.cos-chips.settled .cos-chip.on { opacity: 0.85; box-shadow: none; }
+@keyframes chip-pulse { 0%, 30%, 100% { opacity: 0.85; box-shadow: 0 0 0 currentColor; } 12% { opacity: 1; box-shadow: 0 0 0.6rem currentColor; } }
+.cos-chips.pulsing .cos-chip.on { transition: none; animation: chip-pulse 7s ease-in-out infinite backwards; animation-delay: calc(var(--i) * 0.6s); }
+@media (prefers-reduced-motion: reduce) { .cos-chips.pulsing .cos-chip.on { animation: none; } }
+.cos-boot-prompt { margin-top: 1.4rem; color: var(--boot-em); }
+.cos-boot-prompt .cursor { display: inline-block; width: 0.6em; height: 1.05em; background: var(--boot-fg); vertical-align: text-bottom; margin-left: 0.3em; animation: blink 1s steps(1) infinite; }
+
+/* ---------- Settings app ---------- */
+.cos-settings { display: grid; grid-template-columns: 11rem 1fr; height: 100%; background: var(--panel-bg); color: var(--panel-fg); font-family: var(--font-ui); }
+.cos-settings nav { border-right: 1px solid var(--panel-edge); padding: 0.8rem 0; display: flex; flex-direction: column; }
+.cos-settings nav button { text-align: left; background: none; border: 0; color: var(--panel-dim); padding: 0.45rem 1rem; cursor: pointer; }
+.cos-settings nav button.active { color: var(--panel-accent-fg); background: var(--panel-accent); }
+.cos-settings-body { overflow: auto; padding: 1.2rem 1.4rem 2rem; }
+.cos-settings h2 { font-size: 1.1rem; font-weight: normal; margin: 0 0 1rem; letter-spacing: 0.08em; }
+.cos-settings h3 { font-size: 0.9rem; font-weight: normal; color: var(--panel-dim); margin: 1.4rem 0 0.6rem; text-transform: uppercase; letter-spacing: 0.12em; }
+.cos-tiles { display: flex; flex-wrap: wrap; gap: 0.7rem; }
+.cos-tile { width: 9rem; background: none; border: 2px solid var(--panel-edge); padding: 0; cursor: pointer; color: var(--panel-fg); text-align: left; }
+.cos-tile.active { border-color: var(--panel-accent); }
+.cos-tile-preview { position: relative; height: 5.4rem; overflow: hidden; }
+.cos-tile-label { display: block; padding: 0.3rem 0.45rem; font-size: 0.85rem; }
+.cos-seg { display: inline-flex; border: 1px solid var(--panel-edge); }
+.cos-seg button { background: none; border: 0; border-right: 1px solid var(--panel-edge); color: var(--panel-fg); padding: 0.4rem 0.8rem; cursor: pointer; }
+.cos-seg button:last-child { border-right: 0; }
+.cos-seg button.active { background: var(--panel-accent); color: var(--panel-accent-fg); }
+.cos-btn { background: none; border: 1px solid var(--panel-edge); color: var(--panel-fg); padding: 0.4rem 0.8rem; cursor: pointer; }
+.cos-btn:hover { border-color: var(--panel-accent); }
+.cos-note { color: var(--panel-dim); font-size: 0.85rem; margin: 0.5rem 0 0; }
+.cos-error { color: var(--term-danger); font-size: 0.9rem; margin: 0.5rem 0 0; }
+.theme-swatch { display: flex; height: 100%; }
+.theme-swatch span { flex: 1; }

@@ -1,14 +1,14 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import './styles.css';
-
-// Apply the saved text size before first paint (also on the login screen).
-const fs = Number(localStorage.getItem('enterprise.font'));
-if (fs) document.documentElement.style.setProperty('--fs', `${fs}px`);
+import { Cos9 } from './os/Cos9';
+import './os/themes.css';
+import './os/wallpapers.css';
+import './os/os.css';
+import './enterprise/enterprise.css';
+import './browser/browser.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Cos9 />
   </StrictMode>,
 );

@@ -1,6 +1,6 @@
 # Enterprise
 
-A single-player, real-time space mining company sim played through a green-on-black terminal portal.
+A single-player, real-time space mining company sim played through a green-on-black terminal portal, running inside **COS-9**, a retro desktop OS "provided by Cosmos Astro-Logic Corp.".
 See the design doc for the vision. This repo is the development prototype covering roadmap milestones **M1 to M4**, currently at **v1.0.1**.
 
 ## Quick start
@@ -14,7 +14,7 @@ npm run db:up               # Postgres 17 in Docker on localhost:5433
 npm run dev                 # API :4100, worker, and web :5173
 ```
 
-Open http://localhost:5173, register, and found a company. Migrations run automatically when the API or worker starts.
+Open http://localhost:5173. COS-9 boots (press any key or click to skip), then shows the Enterprise sign-in. Register and found a company. Migrations run automatically when the API or worker starts.
 
 ## Time multiplier
 
@@ -33,10 +33,13 @@ The multiplier is game minutes per real minute. At `30`, a 30-minute survey take
 | `packages/server/src/game/engine.ts` | Job resolver, daily billing, insolvency and bankruptcy, company founding |
 | `packages/server/src/commands/index.ts` | The single command layer. Every UI button and typed command goes through `executeCommand` |
 | `packages/server/src/game/snapshot.ts` | The state snapshot the portal renders (hidden values never leave the server) |
-| `packages/server/src/api.ts` | Fastify API: auth, `GET /api/state`, `POST /api/command` |
+| `packages/server/src/app.ts` | Fastify routes: auth, `GET /api/me`, `GET /api/state`, `POST /api/command`, COS-9 state (`api.ts` starts it) |
+| `packages/server/src/os.ts` | COS-9 desktop state and wallpaper endpoints |
+| `packages/shared/src/os.ts` | COS-9 state shape, defaults, sanitizer, themes, scales and wallpaper limits |
 | `packages/server/src/worker.ts` | Simulation worker: resolves due jobs for every active company each tick |
 | `packages/server/src/db/schema.ts` | Drizzle schema; migrations in `packages/server/drizzle` |
-| `packages/client` | React + Vite terminal portal |
+| `packages/client/src/os` | COS-9: boot, lock screen, desktop, windows, bar, Settings, themes |
+| `packages/client/src/enterprise` | The Enterprise Terminal app (the game portal) |
 
 ## How the simulation works
 
@@ -89,7 +92,78 @@ A name is replaced wherever it appears as a whole word or comma-list item; the c
 
 ### Portal
 
-Client-side commands: `clear`, `open <panel|pinned page>`, `run <starmap|fleet-monitor|market-ticker|ledger>`, `pin`, `unpin`. Use Up and Down for history, Tab to complete (commands, handles and saved names), Alt+1..7 to switch panels, and Esc to focus the prompt. The `−`/`+` buttons in the top bar change text size in six steps; the whole layout scales with it.
+Client-side commands: `clear`, `open <panel|pinned page>`, `run <starmap|fleet-monitor|market-ticker|ledger>`, `pin`, `unpin`, `exit`. Use Up and Down for history, Tab to complete (commands, handles and saved names), and Alt+1..7 to switch panels while the window is in front. **Esc** or **Ctrl+K** (Cmd+K on a Mac) focuses the prompt; Ctrl+K also opens or restores the Terminal if it's closed or minimized.
+
+`exit` previews what closing does; `exit confirm` (or the **exit** button in the top bar) saves desktop state and closes the window. You stay logged in and the company keeps running; the console clears and pinned pages are removed, but saved names are kept. Use **logout** to sign out. Text size is now the COS-9 UI scale (Settings).
+
+## COS-9
+
+The game runs as an app inside COS-9. It's one React app: the desktop is the root and each app is a component in a window (no iframes), each wrapped in its own error boundary.
+
+- **Boot:** about 2.6 s, skippable with any key or click at any point. The session check runs during it.
+- **Sign-in lockdown:** signed out, the Enterprise sign-in fills the screen as a maximized window with no controls; there's no desktop to reach.
+- **Desktop:** Enterprise Terminal and Settings icons on a grid. Drag to move (snaps; dropping onto another icon swaps them), double-click or Enter to open, right-click for Open and Pin/Unpin. Right-click the wallpaper for **Enter/Exit full screen** (browser full screen) and **Change wallpaper**.
+- **Bar:** pinned apps in the centre (drag to reorder, right-click for Open/Unpin), open unpinned apps after them, a small indicator under open apps, and the in-game clock on the right once a company exists.
+- **Windows:** drag by the title bar, resize from any edge or corner, minimize, full-window (also double-click the title) and close. Click to bring to front. Geometry is remembered per app.
+- **Settings:** wallpaper (four built-ins or upload your own PNG/JPEG/WebP/GIF up to 4 MB), theme (Default phosphor, Beige/Grey 90s, Dark Sci-fi), and UI scale (85–150%, the only text-size control).
+- **Keys:** Esc closes a menu, otherwise focuses the Terminal prompt. Ctrl/Cmd+K focuses the prompt in every browser and mode. In browser full screen, COS-9 uses the Keyboard Lock API where supported (Chromium), so Esc still focuses the prompt and holding Esc leaves full screen.
+
+**Theming.** Every colour and chrome metric is a CSS variable in `packages/client/src/os/themes.css`; the Enterprise app reads the `--term-*` ones. To add a theme, copy a block, give it a new `data-theme` name and add the id to `THEMES` in `packages/shared/src/os.ts`.
+
+**State.** Icon positions, pinned bar apps and order, open windows with size and position, theme, UI scale and wallpaper are stored per user on the server and restored on every sign-in. Changes save 0.7 s after they settle, and once more when the page is hidden.
+
+| Endpoint | |
+| --- | --- |
+| `GET /api/me` | Who's signed in, company name and founding time, time scale, server clock |
+| `GET /api/os/state` | Desktop state (defaults if never saved) |
+| `PUT /api/os/state` | `{ state }`, sanitized on the server, 32 KB cap |
+| `PUT /api/os/wallpaper` | Raw image body; the type is checked from the file's bytes and must match `content-type`; 4 MB cap |
+| `GET` / `DELETE /api/os/wallpaper` | Serve or remove the uploaded image |
+
+**Performance.** Window and icon drags write a CSS transform once per animation frame and never re-render React; geometry is committed once on release. Minimized windows, windows covered by a full-window app, and hidden tabs stop the game's polling and clock. Wallpapers and CRT effects are static CSS. In dev, `window.__renders` counts renders per component.
+
+Measured in Chrome (headless, 1440×900 at 2×, real mouse input over the DevTools protocol, DevTools trace plus in-page frame timing) with Enterprise open, a company running and the game polling three times during each 6 s gesture:
+
+| Build | Gesture | Avg fps | Worst frame | Frames > 20 ms | Long animation frames | Main thread |
+| --- | --- | --- | --- | --- | --- | --- |
+| Production | Window drag | 60 | 16.8 ms | 0 | 0 | 7.3% busy, longest task 8.4 ms |
+| Production | Window resize | 60 | 16.8 ms | 0 | 0 | (same trace) |
+| Dev | Window drag | 60 | 16.8 ms | 0 | 0 | 7.4% busy, longest task 14.6 ms |
+
+The game's background refreshes render as React transitions, so a poll landing mid-drag is rendered in yielding slices instead of one 60 ms block.
+
+## COSMOS Navigator (real browser, `browser` branch)
+
+A third COS-9 app: a real Chromium running in Docker, streamed into its window. A personal experiment, separate from the game (which will get a fictional in-universe web later).
+
+**How it works.** Opening the app makes the API start two containers (`docker/browser/compose.yml`), then bridges one WebSocket (`/api/browser/ws`) to Chromium's DevTools protocol:
+
+- **browser:** headless Chromium (`chromedp/headless-shell`) on a Docker network with **no route out**.
+- **egress:** the only way out, a small HTTP proxy (`docker/browser/egress.mjs`) that resolves every host itself and refuses loopback, private, link-local, CGNAT, multicast and reserved addresses (IPv4 and IPv6), then connects to the exact address it checked. Pages can't reach your Postgres, the API, Docker's host or your home network. It also relays the DevTools port to `127.0.0.1` only.
+- Frames are JPEG screencast frames drawn on a canvas, one in flight at a time (the next frame is produced only after the last is drawn), so a busy machine drops frames instead of queueing them. Input (mouse, wheel, keys, paste) is validated (`packages/shared/src/browser.ts`) before it reaches Chromium.
+
+**Memory.** Measured with `docker stats` (cap 1 GB; the egress proxy uses ~16 MB):
+
+| State | Browser container |
+| --- | --- |
+| Not open | 0 (containers stopped) |
+| Home page | ~100–180 MB |
+| Wikipedia article | ~260–330 MB |
+| YouTube home | ~420 MB |
+| Minimized | ~180 MB, then 0 after 5 minutes |
+
+- The containers start when the window opens (~1 s once images are pulled) and stop 15 s after it closes, or after 5 minutes minimized or in a hidden tab. Closing the API stops them too.
+- `BROWSER_MEMORY` (default `1g`) is a hard cap. A page that blows past it restarts the browser instead of slowing your Mac; Docker Desktop's own memory limit (Settings → Resources) caps everything.
+- Chromium runs with at most 2 renderer processes, no site isolation, no back/forward cache and no background services, at 1× resolution.
+- Logins and cookies live in a Docker volume, so they survive restarts. `npm run browser:reset` wipes them.
+
+**Using it.** Address bar takes URLs, bare hosts (`example.com`) or searches (DuckDuckGo). Alt+L focuses it. While the page has focus, keys go to the page (Esc included); Ctrl/Cmd+K still jumps to the Terminal. Cmd shortcuts are sent as Ctrl (the remote is Linux), so Cmd+A/Z work. Copy and paste work both ways for text. Pop-ups and `target=_blank` links open in the same tab; `alert`/`confirm`/`prompt` show as in-window dialogs. Downloads are refused.
+
+**Known limits (phase 1).** No sound; video is choppy (screencast frames, not a video stream); the cursor shape doesn't change over links; no file uploads; some sites (Google sign-in, some Cloudflare checks) block headless browsers; no DRM video; the image lacks CJK fonts. Phase 2 swaps the frame stream and input for neko (WebRTC video + audio) while keeping the window, address bar, lifecycle and network sealing.
+
+`npm run browser:pull` pre-fetches the images (~850 MB). `npm run browser:down` removes the containers (keeps logins). The app only exists with `BROWSER_APP=on` **and** `DEV_TOOLS=true` (never with `NODE_ENV=production`); otherwise it's hidden and its socket route isn't registered at all. Restart the API after changing either.
+
+When it's switched off, its desktop icon gives up its grid cell (another icon can take it), it's removed from the bar, and an open window closes (its size is kept). When it's switched back on, its icon goes into the first empty cell, filling columns top to bottom, unpinned. Same rule for any app behind a flag.
 
 ## Tests
 

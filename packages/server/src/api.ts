@@ -1,78 +1,17 @@
-import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
-import cookie from '@fastify/cookie';
-import { db, runMigrations } from './db/client.js';
-import { AuthError, SESSION_COOKIE, login, logout, signup, userFromToken } from './auth.js';
-import { executeCommand, prepare } from './commands/index.js';
-import { buildState } from './game/snapshot.js';
+import { buildApp } from './app.js';
+import { runMigrations } from './db/client.js';
 import { getScale } from './game/time.js';
 
-const app = Fastify({ logger: { level: 'info' }, disableRequestLogging: true });
-await app.register(cookie);
-
-const isProd = process.env.NODE_ENV === 'production';
-function setSession(reply: FastifyReply, token: string, expires: Date) {
-  reply.setCookie(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', secure: isProd, path: '/', expires });
-}
-
-async function requireUser(req: FastifyRequest, reply: FastifyReply): Promise<number | null> {
-  const userId = await userFromToken(req.cookies[SESSION_COOKIE]);
-  if (!userId) {
-    reply.code(401).send({ error: 'Not signed in.' });
-    return null;
-  }
-  return userId;
-}
-
-type Creds = { email?: string; password?: string };
-
-app.post<{ Body: Creds }>('/api/auth/signup', async (req, reply) => {
-  try {
-    const s = await signup(String(req.body?.email ?? ''), String(req.body?.password ?? ''));
-    setSession(reply, s.token, s.expiresAt);
-    return { ok: true };
-  } catch (e) {
-    if (e instanceof AuthError) return reply.code(400).send({ error: e.message });
-    throw e;
-  }
-});
-
-app.post<{ Body: Creds }>('/api/auth/login', async (req, reply) => {
-  try {
-    const s = await login(String(req.body?.email ?? ''), String(req.body?.password ?? ''));
-    setSession(reply, s.token, s.expiresAt);
-    return { ok: true };
-  } catch (e) {
-    if (e instanceof AuthError) return reply.code(401).send({ error: e.message });
-    throw e;
-  }
-});
-
-app.post('/api/auth/logout', async (req, reply) => {
-  await logout(req.cookies[SESSION_COOKIE]);
-  reply.clearCookie(SESSION_COOKIE, { path: '/' });
-  return { ok: true };
-});
-
-/** Resolves everything due (offline catch-up), then returns the full snapshot. */
-app.get('/api/state', async (req, reply) => {
-  const userId = await requireUser(req, reply);
-  if (!userId) return;
-  return db.transaction(async (tx) => {
-    const now = new Date();
-    const company = await prepare(tx, userId, now);
-    return buildState(tx, userId, company, now);
-  });
-});
-
-/** readOnly: used by pinned pages; refuses any command that would change state. */
-app.post<{ Body: { line?: string; readOnly?: boolean } }>('/api/command', async (req, reply) => {
-  const userId = await requireUser(req, reply);
-  if (!userId) return;
-  const line = String(req.body?.line ?? '').slice(0, 600);
-  return executeCommand(userId, line, { readOnly: req.body?.readOnly === true });
-});
-
 await runMigrations();
+const app = await buildApp();
 const port = Number(process.env.API_PORT ?? 4100);
 await app.listen({ port, host: '127.0.0.1' });
 app.log.info(`Enterprise API on :${port}, time scale x${getScale()} (live value is read from the database)`);
+
+// Power the remote browser down (and close the DB pool) on Ctrl+C or a watch restart.
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.once(sig, () => {
+    app.close().finally(() => process.exit(0));
+    setTimeout(() => process.exit(0), 8000).unref();
+  });
+}

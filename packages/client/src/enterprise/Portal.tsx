@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CLIENT_COMMANDS, COMMANDS, COMMODITY_IDS, expandVars, type CommandResult, type GameState } from '@enterprise/shared';
 import { api, Unauthorized } from './api';
 import { Terminal, type ConsoleLine } from './Terminal';
 import { Finance, Fleet, Founding, Market, Messages, Overview, Sites, Survey } from './panels';
 import { Box, cr, gameClock } from './ui';
+import { flushOsState, setGameClock } from '../os/store';
 
 export const VERSION = 'v1.0.1';
 const PANELS = ['overview', 'fleet', 'sites', 'survey', 'market', 'finance', 'messages'] as const;
@@ -11,11 +12,9 @@ type Panel = (typeof PANELS)[number];
 const APPS: Record<string, Panel> = { starmap: 'survey', 'fleet-monitor': 'fleet', 'market-ticker': 'market', ledger: 'finance' };
 const SUBCOMMANDS: Record<string, string[]> = {
   survey: ['send', 'list'], outpost: ['build', 'list'], fleet: ['list', 'buy', 'hauler', 'probe'], market: ['sell', 'all'],
-  queue: ['haul', 'remove', 'clear'], finance: ['loan', 'repay'], messages: ['read'], company: ['found', 'dissolve'], dissolve: ['confirm'],
+  queue: ['haul', 'remove', 'clear'], finance: ['loan', 'repay'], messages: ['read'], company: ['found', 'dissolve'], dissolve: ['confirm'], exit: ['confirm'],
   run: Object.keys(APPS), open: [...PANELS],
 };
-/** Root font sizes in px for the A-/A+ buttons. Everything is sized in rem/em. */
-export const FONT_STEPS = [11, 12, 13, 14, 16, 18];
 const pinKey = (line: string) => `pin:${line}`;
 const isPin = (page: string) => page.startsWith('pin:');
 
@@ -27,7 +26,19 @@ function loadPins(): string[] {
   }
 }
 
-export function Portal({ onLogout }: { onLogout: () => void }) {
+export interface PortalProps {
+  /** Visible (not minimized, covered or in a hidden tab): poll and tick only then. */
+  active: boolean;
+  /** Frontmost window: keyboard shortcuts apply only then. */
+  focused: boolean;
+  onLogout: () => void;
+  /** Close the Enterprise Terminal window (state is saved first). */
+  onExit: () => void;
+  /** Lets COS-9 focus the prompt (Esc, Ctrl+K). */
+  registerFocus: (fn: (() => void) | null) => void;
+}
+
+export function Portal({ active, focused, onLogout, onExit, registerFocus }: PortalProps) {
   const [state, setState] = useState<GameState | null>(null);
   const [offset, setOffset] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -36,13 +47,9 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
   const [pins, setPins] = useState<string[]>(loadPins);
   const [pinOut, setPinOut] = useState<Record<string, CommandResult>>({});
   const [lines, setLines] = useState<ConsoleLine[]>([
-    { kind: 'sys', text: `ENTERPRISE PORTAL ${VERSION}. Type "help" for commands. Alt+1..7 switches panels, Esc focuses this prompt.` },
+    { kind: 'sys', text: `ENTERPRISE PORTAL ${VERSION}. Type "help" for commands. Alt+1..7 switches panels. Esc or Ctrl+K focuses this prompt. "exit" closes the app.` },
   ]);
   const [crt, setCrt] = useState(() => localStorage.getItem('enterprise.crt') !== 'off');
-  const [fontIdx, setFontIdx] = useState(() => {
-    const i = FONT_STEPS.indexOf(Number(localStorage.getItem('enterprise.font')));
-    return i >= 0 ? i : FONT_STEPS.indexOf(13);
-  });
   const [scaleDraft, setScaleDraft] = useState<string | null>(null);
   const seenMsg = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -50,9 +57,9 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
   pageRef.current = page;
 
   useEffect(() => {
-    document.documentElement.style.setProperty('--fs', `${FONT_STEPS[fontIdx]}px`);
-    localStorage.setItem('enterprise.font', String(FONT_STEPS[fontIdx]));
-  }, [fontIdx]);
+    registerFocus(() => inputRef.current?.focus());
+    return () => registerFocus(null);
+  }, [registerFocus]);
   useEffect(() => localStorage.setItem('enterprise.pins', JSON.stringify(pins)), [pins]);
 
   const go = useCallback((next: string) => {
@@ -77,8 +84,13 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
   const refresh = useCallback(async () => {
     try {
       const s = await api.state();
-      setOffset(s.serverNow - Date.now());
-      setState(s);
+      // Background refreshes render as a transition: React yields between slices,
+      // so a window drag or typing never waits on a full portal re-render.
+      startTransition(() => {
+        setOffset(s.serverNow - Date.now());
+        setState(s);
+      });
+      setGameClock(s);
       const msgs = s.company?.messages ?? [];
       const maxId = msgs[0]?.id ?? 0;
       if (seenMsg.current !== null) {
@@ -92,12 +104,15 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
     }
   }, [onLogout, print, refreshPin]);
 
+  // Poll and tick only while visible; minimized or covered, the app does no work.
   useEffect(() => {
+    if (!active) return;
     refresh();
+    setNow(Date.now());
     const poll = setInterval(refresh, 2000);
-    const clock = setInterval(() => setNow(Date.now()), 250);
+    const clock = setInterval(() => startTransition(() => setNow(Date.now())), 1000);
     return () => { clearInterval(poll); clearInterval(clock); };
-  }, [refresh]);
+  }, [refresh, active]);
 
   useEffect(() => {
     if (isPin(page)) refreshPin(page.slice(4));
@@ -125,6 +140,20 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
     const [name, ...rest] = line.split(/\s+/);
     const arg = rest.join(' ');
     if (name === 'clear') return setLines([]);
+    if (name === 'exit') {
+      if (arg === 'confirm') {
+        print('out', 'Saving state and closing Enterprise Terminal...');
+        await flushOsState().catch(() => {});
+        return onExit();
+      }
+      if (arg) return print('err', 'usage: exit | exit confirm');
+      return print('out',
+        'exit closes the Enterprise Terminal window. You stay logged in and your company keeps running.',
+        `  - The console will be cleared.`,
+        `  - Pinned pages will be removed${pins.length ? ` (${pins.join(', ')})` : ''}.`,
+        `  - Saved names are kept${Object.keys(varMap).length ? ` (${Object.keys(varMap).length})` : ''}.`,
+        'Type "exit confirm" to close. Reopen it from the desktop or the bar.');
+    }
     if (name === 'open' || name === 'run') {
       const target = name === 'run'
         ? APPS[arg]
@@ -167,21 +196,20 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
       print('err', `!! ${(e as Error).message}`);
     }
     await refresh();
-  }, [print, refresh, onLogout, go, pins, unpin, varMap]);
+  }, [print, refresh, onLogout, onExit, go, pins, unpin, varMap]);
 
-  // Keyboard shortcuts.
+  // Alt+1..7 switches panels while this window is in front. Esc/Ctrl+K are handled by COS-9.
   useEffect(() => {
+    if (!focused) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey && /^Digit[1-7]$/.test(e.code)) {
         e.preventDefault();
         go(PANELS[Number(e.code.slice(5)) - 1]!);
-      } else if (e.key === 'Escape') {
-        inputRef.current?.focus();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [go]);
+  }, [go, focused]);
 
   const handles = useMemo(() => {
     const c = state?.company;
@@ -219,10 +247,6 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
     return { line: parts.join(' ') + (space ? ' ' : ''), options };
   }, [handles, pins, state]);
 
-  async function logout() {
-    await api.logout().catch(() => {});
-    onLogout();
-  }
 
   function applyScale() {
     if (scaleDraft === null) return;
@@ -269,13 +293,9 @@ export function Portal({ onLogout }: { onLogout: () => void }) {
                 />
               ) : <b className="em">{state.timeScale}</b>}
             </label>
-            <span className="font-size" aria-label="Text size">
-              <button className="btn icon" onClick={() => setFontIdx((i) => Math.max(0, i - 1))} disabled={fontIdx === 0} aria-label="Smaller text">−</button>
-              <span className="dim">Aa</span>
-              <button className="btn icon" onClick={() => setFontIdx((i) => Math.min(FONT_STEPS.length - 1, i + 1))} disabled={fontIdx === FONT_STEPS.length - 1} aria-label="Larger text">+</button>
-            </span>
             <button className="btn link" onClick={() => { setCrt(!crt); localStorage.setItem('enterprise.crt', crt ? 'off' : 'on'); }}>crt:{crt ? 'on' : 'off'}</button>
-            <button className="btn link" onClick={logout}>logout</button>
+            <button className="btn link" onClick={() => run('exit confirm')} title="Save and close Enterprise Terminal (console and pinned pages clear; you stay logged in)">exit</button>
+            <button className="btn link" onClick={onLogout}>logout</button>
           </span>
         )}
       </header>

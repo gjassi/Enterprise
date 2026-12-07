@@ -53,7 +53,10 @@ const handlers: Record<string, Handler> = {
       return;
     }
     ctx.out.push('Available commands:', ...table(COMMANDS.map((c) => [`  ${c.usage}`, c.summary])));
-    ctx.out.push('Client: clear, open <panel>, run <app>. Up/Down for history, Tab to complete.');
+    ctx.out.push(
+      'Client: clear, open <panel>, run <app>, pin <command>, unpin <page>, exit [confirm].',
+      'Keys: Up/Down history, Tab completes, Alt+1..7 panels, Esc or Ctrl+K (Cmd+K) focuses the prompt.',
+    );
   },
 
   async ping(ctx) {

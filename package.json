@@ -14,6 +14,9 @@
     "db:reset": "docker compose down -v && docker compose up -d --wait",
     "db:generate": "npm run db:generate -w @enterprise/server",
     "dev": "concurrently -k -n api,worker,web -c green,yellow,cyan \"npm run dev:api -w @enterprise/server\" \"npm run dev:worker -w @enterprise/server\" \"npm run dev -w @enterprise/client\"",
+    "browser:pull": "docker compose -f docker/browser/compose.yml pull",
+    "browser:down": "docker compose -f docker/browser/compose.yml down",
+    "browser:reset": "docker compose -f docker/browser/compose.yml down -v",
     "typecheck": "tsc -p packages/shared && tsc -p packages/server && tsc -p packages/client",
     "test": "npm test -w @enterprise/shared && npm test -w @enterprise/server"
   },

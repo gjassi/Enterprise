@@ -31,6 +31,7 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
   }
 
   return (
+    <div className="ent login-screen">
     <div className="login">
       <pre className="banner">{BANNER}</pre>
       <p className="dim">INTERSTELLAR RESOURCE CONSORTIUM · TERMINAL ACCESS {VERSION}</p>
@@ -50,6 +51,7 @@ export function Login({ onAuthed }: { onAuthed: () => void }) {
           </button>
         </div>
       </form>
+    </div>
     </div>
   );
 }
