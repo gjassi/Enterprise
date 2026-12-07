@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 
 const RULE = '====================================================';
 const HEADER = [
@@ -21,16 +21,26 @@ const T_HEADER = 120;
 const T_CHECK_START = 800;
 const T_CHECK = 380;
 const T_PROMPT = T_CHECK_START + CHECKS.length * T_CHECK + 260;
+/** Quiet pause after the prompt prints before the chips start pulsing. */
+const T_PULSE_DELAY = 1500;
 
 /**
  * COS-9 boot screen. Lines appear on timers (no per-frame JS). The colour
- * chips light in sequence across the checks, then sit quietly.
+ * chips light in sequence across the checks, settle, then after a pause pulse
+ * slowly one after another until the user continues.
  * `ready` is false until the session check finishes; continuing waits for it.
  */
 export function Boot({ ready, onDone }: { ready: boolean; onDone: () => void }) {
   const [t, setT] = useState(0);
   const [wantsOut, setWantsOut] = useState(false);
   const finished = t >= T_PROMPT;
+  const [pulsing, setPulsing] = useState(false);
+
+  useEffect(() => {
+    if (!finished) return;
+    const id = setTimeout(() => setPulsing(true), T_PULSE_DELAY);
+    return () => clearTimeout(id);
+  }, [finished]);
 
   useEffect(() => {
     if (finished) return;
@@ -72,9 +82,9 @@ export function Boot({ ready, onDone }: { ready: boolean; onDone: () => void }) 
         {HEADER.map((l, i) => (
           <div key={i} className={`cos-boot-line ${l.cls} ${headerShown(i) ? '' : 'hidden'}`}>{l.text}</div>
         ))}
-        <div className={`cos-chips ${finished ? 'settled' : ''}`} aria-hidden="true">
+        <div className={`cos-chips ${finished ? 'settled' : ''} ${pulsing ? 'pulsing' : ''}`} aria-hidden="true">
           {Array.from({ length: CHIPS }, (_, i) => (
-            <span key={i} className={`cos-chip ${i < lit ? 'on' : ''}`} style={{ color: `var(--chip-${i + 1})` }} />
+            <span key={i} className={`cos-chip ${i < lit ? 'on' : ''}`} style={{ color: `var(--chip-${i + 1})`, '--i': i } as CSSProperties} />
           ))}
         </div>
         {CHECKS.map((c, i) => (

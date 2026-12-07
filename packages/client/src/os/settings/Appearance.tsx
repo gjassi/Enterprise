@@ -3,28 +3,12 @@ import {
   BUILTIN_WALLPAPERS, THEMES, THEME_NAMES, UI_SCALES, WALLPAPER_MAX_BYTES, WALLPAPER_NAMES, WALLPAPER_TYPES,
   sanitizeOsState, type ThemeId,
 } from '@enterprise/shared';
-import type { AppProps } from './apps';
-import { os, ui, useStore } from './store';
-import { useSession } from './session';
+import { os, useStore } from '../store';
 
 /** Swatches use the theme's own variables, scoped by data-theme on the preview. */
 const SWATCH_VARS = ['--win-frame', '--win-title-bg', '--term-bg', '--term-fg', '--bar-bg'];
 
-export function Settings(_: AppProps) {
-  const section = useStore(ui, (u) => u.settingsSection);
-  const setSection = (s: 'appearance' | 'about') => ui.set((u) => ({ ...u, settingsSection: s }));
-  return (
-    <div className="cos-settings">
-      <nav>
-        <button className={section === 'appearance' ? 'active' : ''} onClick={() => setSection('appearance')}>Appearance</button>
-        <button className={section === 'about' ? 'active' : ''} onClick={() => setSection('about')}>About COS-9</button>
-      </nav>
-      <div className="cos-settings-body">{section === 'appearance' ? <Appearance /> : <About />}</div>
-    </div>
-  );
-}
-
-function Appearance() {
+export function Appearance() {
   const wallpaper = useStore(os, (s) => s.wallpaper);
   const wallpaperAt = useStore(os, (s) => s.wallpaperAt);
   const theme = useStore(os, (s) => s.theme);
@@ -101,23 +85,6 @@ function Appearance() {
         ))}
       </div>
       <p className="cos-note">Scales all of COS-9 and its apps, text included.</p>
-    </>
-  );
-}
-
-function About() {
-  const session = useSession();
-  return (
-    <>
-      <h2>ABOUT COS-9</h2>
-      <p>COS-9 // Core Operating Standard</p>
-      <p className="cos-note">Provided by Cosmos Astro-Logic Corp. All Rights Reserved.</p>
-      <h3>Operator</h3>
-      <p>{session.email}</p>
-      <button className="cos-btn" onClick={() => session.logout()}>Log out</button>
-      <h3>Shortcuts</h3>
-      <p className="cos-note">Ctrl+K (or Cmd+K): focus the Enterprise Terminal prompt. Esc: close a menu, otherwise focus the prompt.</p>
-      <p className="cos-note">Right-click the wallpaper for full screen and wallpaper options.</p>
     </>
   );
 }

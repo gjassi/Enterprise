@@ -126,7 +126,11 @@ button, input { font: inherit; }
 .cos-chips { display: flex; gap: 0.45rem; margin: 1.1rem 0 1.2rem; }
 .cos-chip { width: 1.6rem; height: 0.55rem; background: currentColor; opacity: 0.12; transition: opacity 220ms ease, box-shadow 220ms ease; }
 .cos-chip.on { opacity: 1; box-shadow: 0 0 0.6rem currentColor; }
+/* Settled: dimmed, no glow. Once pulsing, each chip glows in turn, slowly, on a loop. */
 .cos-chips.settled .cos-chip.on { opacity: 0.85; box-shadow: none; }
+@keyframes chip-pulse { 0%, 30%, 100% { opacity: 0.85; box-shadow: 0 0 0 currentColor; } 12% { opacity: 1; box-shadow: 0 0 0.6rem currentColor; } }
+.cos-chips.pulsing .cos-chip.on { transition: none; animation: chip-pulse 7s ease-in-out infinite backwards; animation-delay: calc(var(--i) * 0.6s); }
+@media (prefers-reduced-motion: reduce) { .cos-chips.pulsing .cos-chip.on { animation: none; } }
 .cos-boot-prompt { margin-top: 1.4rem; color: var(--boot-em); }
 .cos-boot-prompt .cursor { display: inline-block; width: 0.6em; height: 1.05em; background: var(--boot-fg); vertical-align: text-bottom; margin-left: 0.3em; animation: blink 1s steps(1) infinite; }
 

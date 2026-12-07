@@ -2,7 +2,7 @@ import type { ComponentType } from 'react';
 import type { AppId } from '@enterprise/shared';
 import { registerSizing } from './store';
 import { EnterpriseApp } from '../enterprise/EnterpriseApp';
-import { Settings } from './Settings';
+import { Settings } from './settings/Settings';
 import { BrowserApp } from '../browser/BrowserApp';
 
 /** What every app receives from its window. */

@@ -79,11 +79,12 @@ export function Cos9() {
   }, []);
 
   // Session check runs during the boot animation.
-  useEffect(() => {
+  const checkSession = useCallback(() => {
     fetchMe()
       .then((who) => (who ? enterDesktop() : setMe(null)))
       .catch(() => setMe(null));
   }, [enterDesktop]);
+  useEffect(checkSession, [checkSession]);
 
   const onBootDone = useCallback(() => setPhase(me ? 'desktop' : 'locked'), [me]);
 
@@ -97,7 +98,15 @@ export function Cos9() {
     setPhase('locked');
   }, []);
 
-  const session: Session | null = useMemo(() => (me ? { email: me.user.email, logout } : null), [me, logout]);
+  const reboot = useCallback(async () => {
+    await flushOsState();
+    stopPersistence();
+    setMe(undefined);
+    setPhase('boot');
+    checkSession();
+  }, [checkSession]);
+
+  const session: Session | null = useMemo(() => (me ? { email: me.user.email, logout, reboot } : null), [me, logout, reboot]);
 
   if (phase === 'boot') return <Boot ready={me !== undefined} onDone={onBootDone} />;
 

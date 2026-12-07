@@ -39,10 +39,13 @@ export function useStore<T, S>(store: Store<T>, selector: (s: T) => S): S {
 
 export const os = createStore<OsState>(structuredClone(DEFAULT_OS_STATE));
 
+/** Settings pages; the sidebar order lives in settings/Settings.tsx. */
+export type SettingsSection = 'appearance' | 'system' | 'account' | 'about';
+
 /** Transient UI state (never persisted). */
 export interface Ui {
   menu: { x: number; y: number; items: MenuItem[] } | null;
-  settingsSection: 'appearance' | 'about';
+  settingsSection: SettingsSection;
   selectedIcon: AppId | null;
 }
 export interface MenuItem { label: string; action: () => void; disabled?: boolean; separatorBefore?: boolean }
