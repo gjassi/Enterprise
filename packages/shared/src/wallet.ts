@@ -23,6 +23,7 @@ export const WALLET_KINDS = {
   opening: 'Opening deposit',
   adjustment: 'Adjustment',
   purchase: 'Purchase',
+  slots: 'Lucky Nebula',
 } as const;
 export type WalletKind = keyof typeof WALLET_KINDS;
 

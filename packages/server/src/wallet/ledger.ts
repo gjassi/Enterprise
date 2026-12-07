@@ -40,8 +40,13 @@ function newAccountNumber(): string {
   return `${block()}-${block()}-${block()}`;
 }
 
-export async function getAccount(tx: Tx, userId: number): Promise<WalletAccount | null> {
-  const [a] = await tx.select().from(walletAccounts).where(eq(walletAccounts.userId, userId));
+/**
+ * The user's account, or null. lock: hold the row until the transaction ends,
+ * so a check made now (e.g. "can they cover this bet?") still holds when posting.
+ */
+export async function getAccount(tx: Tx, userId: number, opts: { lock?: boolean } = {}): Promise<WalletAccount | null> {
+  const q = tx.select().from(walletAccounts).where(eq(walletAccounts.userId, userId));
+  const [a] = opts.lock ? await q.for('update') : await q;
   return a ? { number: a.number, openedAt: a.openedAt.getTime(), balance: a.balance } : null;
 }
 

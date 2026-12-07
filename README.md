@@ -136,7 +136,7 @@ The game's background refreshes render as React transitions, so a poll landing m
 
 ## CosmoStore and store apps
 
-Built-in apps (Enterprise Terminal, Settings, CosmoStore, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet and Static) are absent until installed from CosmoStore, which is also the only place to uninstall them.
+Built-in apps (Enterprise Terminal, Settings, CosmoStore, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static and Lucky Nebula) are absent until installed from CosmoStore, which is also the only place to uninstall them.
 
 - **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`SIZE_KB` in `packages/client/src/cosmostore/installer.ts`, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
 - **State.** `installed` is part of the saved desktop state. When it changes the desktop is refitted with the same rule as feature flags: a removed app gives up its icon, pin and window (its size is kept); a new one takes the first empty cell.
@@ -154,6 +154,24 @@ Built-in apps (Enterprise Terminal, Settings, CosmoStore, and the Navigator when
 - **Pricing** goes through one function, `quote()` in `packages/server/src/customs/pricing.ts`. Today it returns the list price; making prices dynamic means changing only that function. The client sends the price it showed; if the quote has moved, nothing is charged and the request gets a 409 with fresh prices.
 - **Buying** grants the item and debits CosmoBank (`purchase` entry) in one transaction, so a refused payment grants nothing. It needs an open CosmoBank account.
 - **Enforced on the server:** saving desktop state with a theme or wallpaper you don't own falls back to Default/Horizon.
+
+## Lucky Nebula (slot machine)
+
+A store app: a 3-reel, 1-line slot machine played with CosmoCoin. It needs a CosmoBank account. Pick a chip (1, 5, 10 or 25 CC) and spin (button, Space or Enter). Three of a kind on the middle line wins:
+
+| Line | Pays | Chance (fair) |
+| --- | --- | --- |
+| Nebula | 100× | 1 in 1,429 |
+| Rocket | 40× | 1 in 500 |
+| Comet | 20× | 1 in 167 |
+| Ringed Planet | 10× | 1 in 56 |
+| Moon | 5× | 1 in 20 |
+| Stardust | 3× | 1 in 10 |
+
+- **Odds are exact.** The server picks the outcome first: each winning line has a share of the total return, and at house edge *e* its chance is share × (1 − *e*) / multiplier, so the expected return is exactly 1 − *e*. A loss shows a random non-matching combination (no staged near-misses). Rules live in `packages/shared/src/nebula.ts`; the app's **Odds & payouts** table shows the live chances.
+- **House edge** comes from `SLOTS_HOUSE_EDGE` in `.env` (0 to 0.5, default 0 = fair; bad values mean fair). It's read on every request.
+- **Settlement.** `POST /api/nebula/spin { bet }` draws with `crypto.randomInt`, checks the balance covers the bet with the account row locked, and posts one net line through the ledger (kind `slots`, e.g. "bet 5, won 20 (Comet ×3)" for +CC 15), all in one transaction. A bet the balance can't cover is refused. There's no bailout: broke is broke. `GET /api/nebula` returns the chips, edge, odds and balance.
+- **Look.** Its own neon palette regardless of the COS-9 theme. The reels start the moment you spin and stop left to right on the server's result.
 
 ## CosmoBank (personal CosmoCoin account)
 

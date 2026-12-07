@@ -26,6 +26,11 @@ const LISTING: Record<StoreAppId, { publisher: string; summary: string; uninstal
     publisher: 'Halfbit Arcade',
     summary: 'Clear a screen of static without touching a dead pixel. Numbers tell you how many are next door.',
   },
+  nebula: {
+    publisher: 'Starlight Gaming Ltd.',
+    summary: 'A three-reel slot machine played with CosmoCoin. Line up three of a kind to win up to 100\u00d7 your bet. Needs a CosmoBank account.',
+    uninstallNote: 'Wins and losses already settled stay in your CosmoBank statement.',
+  },
   comet: {
     publisher: 'Halfbit Arcade',
     summary: 'Steer a comet through the dark, sweep up stardust and grow your tail. Don’t cross it.',

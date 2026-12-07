@@ -9,6 +9,7 @@ import { StoreApp } from '../cosmostore/StoreApp';
 import { CometApp } from '../comet/CometApp';
 import { NotesApp } from '../notes/NotesApp';
 import { CustomsApp } from '../customs/CustomsApp';
+import { NebulaApp } from '../nebula/NebulaApp';
 import { StaticApp } from '../static/StaticApp';
 
 /** What every app receives from its window. */
@@ -85,6 +86,14 @@ const CustomsIcon = () => (
     <circle cx="7.8" cy="11" r="1.1" fill="currentColor" stroke="none" />
     <circle cx="10.5" cy="7.4" r="1.1" fill="currentColor" stroke="none" />
     <circle cx="15" cy="7.6" r="1.1" fill="currentColor" stroke="none" />
+  </svg>
+);
+const NebulaIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+    <rect x="3" y="5" width="18" height="12" rx="1.5" />
+    <path d="M9 5v12M15 5v12" />
+    <path d="M7 21h10" strokeLinecap="square" />
+    <circle cx="6" cy="11" r="1" fill="currentColor" /><circle cx="12" cy="11" r="1" fill="currentColor" /><circle cx="18" cy="11" r="1" fill="currentColor" />
   </svg>
 );
 const StaticIcon = () => (
@@ -167,6 +176,15 @@ export const APPS: Record<AppId, AppDef> = {
     component: StaticApp,
     defaultSize: { w: 640, h: 560 },
     minSize: { w: 360, h: 320 },
+  },
+  nebula: {
+    id: 'nebula',
+    title: 'Lucky Nebula',
+    label: 'Lucky\nNebula',
+    Icon: NebulaIcon,
+    component: NebulaApp,
+    defaultSize: { w: 560, h: 640 },
+    minSize: { w: 420, h: 480 },
   },
   wallet: {
     id: 'wallet',

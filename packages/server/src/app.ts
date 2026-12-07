@@ -12,6 +12,7 @@ import { registerOsRoutes } from './os.js';
 import { registerWalletRoutes } from './wallet/routes.js';
 import { registerNotesRoutes } from './notes.js';
 import { registerCustomsRoutes } from './customs/routes.js';
+import { registerNebulaRoutes } from './nebula/routes.js';
 import { browserEnabled } from './browser/host.js';
 import { registerBrowserRoutes } from './browser/routes.js';
 
@@ -105,6 +106,7 @@ registerOsRoutes(app, requireUser);
 registerWalletRoutes(app, requireUser);
 registerNotesRoutes(app, requireUser);
 registerCustomsRoutes(app, requireUser);
+registerNebulaRoutes(app, requireUser);
 if (browserEnabled()) await registerBrowserRoutes(app);
 return app;
 }
