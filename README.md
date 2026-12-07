@@ -61,6 +61,7 @@ outpost build <WORLD>/deposit-<n>
 haul ship-1 outpost-1 station-alpha
 haul ship-1 outpost-1,outpost-2 station-alpha     # multi-stop: load at each outpost in order
 queue haul ship-1 outpost-1,outpost-2 station-alpha   # starts now if ship-1 is free, else joins its queue (FIFO)
+3 queue haul ship-1 outpost-1 station-alpha       # the same trip 3 times (1-20); a free ship starts the first now
 queue                    # every hauler: current trip, queue length, next up
 queue ship-1             # one ship: current trip plus numbered queue (1 = next)
 queue remove ship-1 2    # drop trip #2;  queue clear ship-1 drops them all
@@ -70,6 +71,8 @@ fleet buy hauler
 company dissolve            # shows what you'd lose; nothing happens yet
 company dissolve confirm    # closes the company for good; then: company found [name]
 ```
+
+`haul` on a busy ship doesn't fail: it asks `Queue this trip for ship-1 (outpost-1 -> station-alpha)? (y/n)`, and the prompt reads `(y/n)` until you answer. `y` runs the matching `queue haul` (shown in the console), `n` cancels, and typing any other command drops the question. Answers stay out of the Up/Down history. The route is checked before asking. `3 haul ...` works too: on a free ship it starts one trip and queues two; on a busy one it asks to queue all three. Tab completion works after the leading number.
 
 Dissolving records the company in your history ("Hall of failures") with cause "Voluntarily dissolved", keeps your saved names, and lets you found a new company with a fresh star system straight away. The Overview panel has a two-click DISSOLVE button for the same thing.
 
@@ -102,12 +105,18 @@ Client-side commands: `clear`, `open <panel|pinned page>`, `run <starmap|fleet-m
 
 The game runs as an app inside COS-9. It's one React app: the desktop is the root and each app is a component in a window (no iframes), each wrapped in its own error boundary.
 
-- **Boot:** about 2.6 s, skippable with any key or click at any point. The session check runs during it.
+- **Boot:** about 2.6 s, skippable with any key or click at any point. The session check runs during it. Once the prompt prints, the colour chips rest for 1.5 s, then pulse slowly one after another until you continue (still if the system asks for reduced motion). **Reboot** (Settings → System) replays it without reloading the page: the desktop is saved first and comes back as it was.
 - **Sign-in lockdown:** signed out, the Enterprise sign-in fills the screen as a maximized window with no controls; there's no desktop to reach.
 - **Desktop:** Enterprise Terminal, Settings and CosmoStore icons on a grid, plus any installed store apps. Drag to move (snaps; dropping onto another icon swaps them), double-click or Enter to open, right-click for Open and Pin/Unpin. Right-click the wallpaper for **Enter/Exit full screen** (browser full screen) and **Change wallpaper**.
 - **Bar:** pinned apps in the centre (drag to reorder, right-click for Open/Unpin), open unpinned apps after them, a small indicator under open apps, and the in-game clock on the right once a company exists.
 - **Windows:** drag by the title bar, resize from any edge or corner, minimize, full-window (also double-click the title) and close. Click to bring to front. Geometry is remembered per app.
-- **Settings:** wallpaper (four built-ins or upload your own PNG/JPEG/WebP/GIF up to 4 MB), theme (Default phosphor, Beige/Grey 90s, Dark Sci-fi), and UI scale (85–150%, the only text-size control).
+- **Settings** has four pages:
+  - **Appearance:** wallpaper (four built-ins or upload your own PNG/JPEG/WebP/GIF up to 4 MB), theme (Default phosphor, Beige/Grey 90s, Dark Sci-fi), and UI scale (85–150%, the only text-size control).
+  - **System:** Reboot.
+  - **Account:** who's signed in, and Log out.
+  - **About COS-9:** version text and keyboard shortcuts.
+
+  Each page is a file in `packages/client/src/os/settings/`. To add one, write its component, list it in `SECTIONS` in `settings/Settings.tsx`, and add its id to `SettingsSection` in `os/store.ts`.
 - **Keys:** Esc closes a menu, otherwise focuses the Terminal prompt. Ctrl/Cmd+K focuses the prompt in every browser and mode. In browser full screen, COS-9 uses the Keyboard Lock API where supported (Chromium), so Esc still focuses the prompt and holding Esc leaves full screen.
 
 **Theming.** Every colour and chrome metric is a CSS variable in `packages/client/src/os/themes.css`; the Enterprise app reads the `--term-*` ones. To add a theme, copy a block, give it a new `data-theme` name and add the id to `THEMES` in `packages/shared/src/os.ts`.
@@ -188,7 +197,7 @@ A COS-9 app holding the user's personal **CosmoCoin (CC)** account, separate fro
 | `POST /api/wallet/open` | Open the account; opening twice changes nothing |
 | `POST /api/wallet/adjust` | Dev only: `{ amount, memo }`, amount in minor units |
 
-## COSMOS Navigator (real browser, `browser` branch)
+## COSMOS Navigator (real browser)
 
 A third COS-9 app: a real Chromium running in Docker, streamed into its window. A personal experiment, separate from the game (which will get a fictional in-universe web later).
 
