@@ -18,8 +18,9 @@ export const COMMANDS: CommandSpec[] = [
   { name: 'jobs', usage: 'jobs', summary: 'Running jobs and their ETAs.' },
   { name: 'messages', usage: 'messages [read]', summary: 'Show inbox, or mark all read.' },
   { name: 'history', usage: 'history', summary: 'Your past companies.' },
-  { name: 'save', usage: 'save <name> <text...>', summary: 'Save a line or fragment under a name. Typing the name anywhere uses the saved text.' },
-  { name: 'unsave', usage: 'unsave <name>', summary: 'Delete a saved name.' },
+  { name: 'save', usage: 'save [-f] <name> <text...>', summary: 'Save a line or fragment under a name. Typing the name anywhere uses the saved text. Saving over a name asks first; -f replaces without asking.' },
+  { name: 'delete', usage: 'delete <name>', summary: 'Delete a saved name.' },
+  { name: 'rename', usage: 'rename <old> <new>', summary: 'Rename a saved name. Other saved names that use it are updated too.' },
   { name: 'vars', usage: 'vars', summary: 'List your saved names and their values.' },
   { name: 'timescale', usage: 'timescale [multiplier]', summary: 'Show the game speed, or change it (dev builds only).' },
 ];

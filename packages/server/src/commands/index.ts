@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { randomInt } from 'node:crypto';
 import {
-  COMMANDS, COMMODITIES, COSTS, DURATIONS, MAX_REPEAT, RATINGS, SHIP_CLASSES, checkVarName, expandVars, isReadOnly, tokenize,
+  COMMANDS, COMMODITIES, COSTS, DURATIONS, MAX_REPEAT, RATINGS, SHIP_CLASSES, checkVarName, expandVars, isReadOnly, renameInValue, tokenize,
   type Commodity, type CommandResult, type ShipClass,
 } from '@enterprise/shared';
 import { db, type Tx } from '../db/client.js';
@@ -385,23 +385,60 @@ const handlers: Record<string, Handler> = {
     for (const m of rows.reverse()) ctx.out.push(`${m.read ? ' ' : '*'} [${m.kind}] ${m.subject}`);
   },
 
-  async save(ctx, [name]) {
-    const m = /^\s*save\s+(\S+)\s+(.+?)\s*$/i.exec(ctx.raw);
-    if (!name || !m) throw new GameError('usage: save <name> <text...>   e.g. save run1 haul ship-1 outpost-1,outpost-2 station-alpha');
-    const value = m[2]!;
+  async save(ctx) {
+    // Parsed from the raw line so the value keeps its exact spacing and quotes.
+    const m = /^\s*save\s+(?:(-f)\s+)?(\S+)\s+(.+?)\s*$/i.exec(ctx.raw);
+    if (!m) throw new GameError('usage: save [-f] <name> <text...>   e.g. save run1 haul ship-1 outpost-1,outpost-2 station-alpha');
+    const [, force, name, value] = m as unknown as [string, string | undefined, string, string];
     if (value.length > 500) throw new GameError('Saved text is limited to 500 characters.');
-    const existing = await ctx.tx.select({ name: userVars.name }).from(userVars).where(eq(userVars.userId, ctx.userId));
-    const err = checkVarName(name, await entityHandles(ctx), existing.map((v) => v.name));
+    const saved = await ctx.tx.select().from(userVars).where(eq(userVars.userId, ctx.userId));
+    const old = saved.find((v) => v.name.toLowerCase() === name.toLowerCase());
+    const err = checkVarName(name, await entityHandles(ctx), saved.filter((v) => v !== old).map((v) => v.name));
     if (err) throw new GameError(err);
-    await ctx.tx.insert(userVars).values({ userId: ctx.userId, name, value });
-    ctx.out.push(`Saved "${name}". Type ${name} anywhere in a command to use it.`);
+    if (!old) {
+      await ctx.tx.insert(userVars).values({ userId: ctx.userId, name, value });
+      return void ctx.out.push(`Saved "${name}". Type ${name} anywhere in a command to use it.`);
+    }
+    if (old.value === value && old.name === name) return void ctx.out.push(`"${name}" is already saved as exactly that.`);
+    if (!force) {
+      ctx.out.push(`"${old.name}" is already saved as: ${old.value}`);
+      ctx.prompt = { question: `Replace it with: ${value}? (y/n)`, yes: `save -f ${name} ${value}` };
+      return;
+    }
+    await ctx.tx.update(userVars).set({ name, value }).where(and(eq(userVars.userId, ctx.userId), eq(userVars.name, old.name)));
+    ctx.out.push(`Replaced "${name}" (was: ${old.value}).`);
   },
 
-  async unsave(ctx, [name]) {
-    if (!name) throw new GameError('usage: unsave <name>');
+  async delete(ctx, [name]) {
+    if (!name) throw new GameError('usage: delete <name>');
     const gone = await ctx.tx.delete(userVars).where(and(eq(userVars.userId, ctx.userId), eq(userVars.name, name))).returning();
     if (!gone.length) throw new GameError(`Nothing saved as "${name}". See "vars".`);
-    ctx.out.push(`Removed "${name}".`);
+    const dependents = (await ctx.tx.select().from(userVars).where(eq(userVars.userId, ctx.userId)))
+      .filter((v) => renameInValue(v.value, name, '\0') !== v.value);
+    ctx.out.push(`Deleted "${name}" (was: ${gone[0]!.value}).`);
+    if (dependents.length) ctx.out.push(`Note: ${dependents.map((v) => v.name).join(', ')} still use${dependents.length === 1 ? 's' : ''} "${name}", which is now plain text there.`);
+  },
+
+  async rename(ctx, [from, to, extra]) {
+    if (!from || !to || extra) throw new GameError('usage: rename <old> <new>');
+    const saved = await ctx.tx.select().from(userVars).where(eq(userVars.userId, ctx.userId));
+    const row = saved.find((v) => v.name === from);
+    if (!row) throw new GameError(`Nothing saved as "${from}". See "vars".`);
+    if (from === to) return void ctx.out.push(`"${from}" already has that name.`);
+    const err = checkVarName(to, await entityHandles(ctx), saved.filter((v) => v !== row).map((v) => v.name));
+    if (err) throw new GameError(err);
+    await ctx.tx.update(userVars).set({ name: to }).where(and(eq(userVars.userId, ctx.userId), eq(userVars.name, row.name)));
+    // Keep names that are built from this one working.
+    const updated: string[] = [];
+    for (const v of saved) {
+      if (v === row) continue;
+      const value = renameInValue(v.value, from, to);
+      if (value === v.value) continue;
+      await ctx.tx.update(userVars).set({ value }).where(and(eq(userVars.userId, ctx.userId), eq(userVars.name, v.name)));
+      updated.push(v.name);
+    }
+    ctx.out.push(`Renamed "${from}" to "${to}".`);
+    if (updated.length) ctx.out.push(`Updated ${updated.join(', ')} to use "${to}".`);
   },
 
   async vars(ctx) {
@@ -421,6 +458,9 @@ const handlers: Record<string, Handler> = {
     for (const h of rows) ctx.out.push(`${h.companyName}: peak ${fmtCr(h.peakNetWorth)}. ${h.cause}`);
   },
 };
+
+// The old name for delete, kept so existing habits and saved lines still work.
+handlers.unsave = handlers.delete!;
 
 async function sell(ctx: Ctx, c: Company, [commodity, qtyStr, stationHandle]: string[]) {
   if (!commodity || !qtyStr) throw new GameError('usage: market sell <commodity> <qty|all> [station]');

@@ -49,7 +49,14 @@ test('save, use, list and unsave through the command layer', async () => {
   await cmd('company found Var Testing Co');
 
   assert.ok((await cmd('save st station-alpha')).ok);
-  assert.equal((await cmd('save st station-beta')).ok, false, 'duplicate name refused');
+  // Saving over a name asks first and changes nothing until answered.
+  const again = await cmd('save st station-beta');
+  assert.ok(again.ok, again.text);
+  assert.match(again.text, /"st" is already saved as: station-alpha/);
+  assert.deepEqual(again.prompt, { question: 'Replace it with: station-beta? (y/n)', yes: 'save -f st station-beta' });
+  assert.match((await cmd('vars')).text, /st +station-alpha/);
+  assert.match((await cmd(again.prompt!.yes)).text, /Replaced "st" \(was: station-alpha\)/);
+  assert.ok((await cmd('save -f st station-alpha')).ok, '-f replaces without asking');
   assert.equal((await cmd('save ship-1 nope')).ok, false, 'entity name refused');
   assert.equal((await cmd('save market nope')).ok, false, 'keyword refused');
   assert.ok((await cmd('save m market st')).ok);
@@ -64,8 +71,23 @@ test('save, use, list and unsave through the command layer', async () => {
   assert.match(market.text, /^station-alpha/);
   assert.doesNotMatch(market.text, /station-beta/);
 
-  assert.ok((await cmd('unsave m')).ok);
-  assert.equal((await cmd('unsave m')).ok, false);
+  // Renaming updates the names built from it, so "m" keeps working.
+  let r = await cmd('rename st home');
+  assert.ok(r.ok, r.text);
+  assert.match(r.text, /Updated m to use "home"/);
+  assert.match((await cmd('vars')).text, /m +market home/);
+  assert.match((await cmd('m')).text, /^station-alpha/);
+  assert.equal((await cmd('rename nope x')).ok, false);
+  assert.equal((await cmd('rename home m')).ok, false, 'target already saved');
+  assert.equal((await cmd('rename home market')).ok, false, 'keyword refused');
+
+  r = await cmd('delete home');
+  assert.ok(r.ok, r.text);
+  assert.match(r.text, /Deleted "home" \(was: station-alpha\)/);
+  assert.match(r.text, /m still uses "home"/);
+  assert.ok((await cmd('unsave m')).ok, 'unsave still works');
+  assert.equal((await cmd('delete m')).ok, false);
+  assert.ok((await cmd('save st station-alpha')).ok, 'kept for the dissolve test below');
 });
 
 test('pinned pages may only run read-only commands', async () => {

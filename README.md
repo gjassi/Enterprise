@@ -81,10 +81,12 @@ save r1 outpost-1,outpost-2                   # fragments work, including inside
 save go queue haul ship-1 r1 st               # names can use other names
 go                                            # runs: queue haul ship-1 outpost-1,outpost-2 station-alpha
 vars                                          # list names and values (pinnable)
-unsave go
+save st station-beta                          # asks before replacing (y/n); "save -f st ..." skips the question
+rename r1 route                               # go is updated to use "route"
+delete go
 ```
 
-A name is replaced wherever it appears as a whole word or comma-list item; the console shows what you typed, not the expansion. Names are per account and survive bankruptcy. A name can't be a command or subcommand word, a commodity, an existing or future-looking ship/outpost/station/world handle, or an existing saved name.
+A name is replaced wherever it appears as a whole word or comma-list item; the console shows what you typed, not the expansion. Names are per account and survive bankruptcy. A name can't be a command or subcommand word, a commodity, an existing or future-looking ship/outpost/station/world handle, or another saved name. `unsave` still works as another name for `delete`. Deleting a name that others use leaves it as plain text in them, and the console says which.
 
 ### Pinned pages
 
