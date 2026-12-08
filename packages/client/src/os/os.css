@@ -118,27 +118,64 @@ button, input { font: inherit; }
   font: 1rem/1.55 var(--font-mono); display: flex; align-items: flex-start; justify-content: flex-start; cursor: default;
   padding: 2.2rem 2.6rem; overflow: auto;
 }
-.cos-boot-screen { display: flex; flex-wrap: wrap; gap: 2rem 3rem; align-items: flex-start; width: 100%; min-height: 100%; transform-origin: 50% 50%; }
-.cos-boot-inner { width: min(46rem, 92vw); flex: none; white-space: pre; }
+.cos-boot-screen {
+  display: grid; grid-template-columns: min(46rem, 92vw) minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 1.6rem 3rem;
+  align-items: start; width: 100%; min-height: 100%; transform-origin: 50% 50%;
+}
+.cos-boot-inner { white-space: pre; grid-column: 1; grid-row: 1; }
 
-/* Instrument bay: takes the middle and right; panels fill it as they wake. */
-.cos-boot-bay { flex: 1 1 28rem; min-width: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.1rem; align-content: start; padding-top: 0.4rem; }
-.cos-boot-panel { border: 1px solid var(--boot-dim); display: flex; flex-direction: column; min-width: 0; animation: boot-panel-in 500ms ease-out both; }
-.cos-boot-panel.wide { grid-column: span 2; }
+/*
+ * Instrument bay: middle and right. Three columns of fixed-height rows; every
+ * panel has its own place, so nothing shifts as they wake:
+ *   kernel kernel memory / clock clock memory / clock clock signature /
+ *   compositor compositor session / relay relay peripherals
+ */
+.cos-boot-bay {
+  grid-column: 2; grid-row: 1; align-self: stretch; min-width: 0; padding-top: 0.4rem;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(7rem, 1fr)); gap: 0.9rem;
+}
+.cos-boot-panel { container-type: inline-size; border: 1px solid var(--boot-dim); display: flex; flex-direction: column; min-width: 0; min-height: 0; animation: boot-panel-in 500ms ease-out both; }
 .cos-boot-panel header { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0.55rem; border-bottom: 1px solid var(--boot-dim); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--boot-em); }
-.cos-boot-panel canvas { display: block; width: 100%; aspect-ratio: 16 / 10; }
+.cos-boot-panel header span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Every canvas fills what its panel has left. */
+.cos-boot-panel canvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; }
+.area-kernel { grid-column: 1 / span 2; grid-row: 1; }
+.area-memory { grid-column: 3; grid-row: 1 / span 2; }
+.area-clock { grid-column: 1 / span 2; grid-row: 2 / span 2; }
+.area-signature { grid-column: 3; grid-row: 3; }
+.area-compositor { grid-column: 1 / span 2; grid-row: 4; }
+.area-session { grid-column: 3; grid-row: 4; }
+.area-relay { grid-column: 1 / span 2; grid-row: 5; }
+.area-peripherals { grid-column: 3; grid-row: 5; }
+/* The memory panel: the map on top, the log under it. */
+.area-memory canvas { flex: none; height: 8.5rem; }
+/* A narrower bay (laptops): two columns, panels packed in wake order. */
+@media (min-width: 1101px) and (max-width: 1480px) {
+  .cos-boot-bay { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 8.5rem; grid-auto-flow: row dense; }
+  .cos-boot-bay > .cos-boot-panel { grid-column: auto; grid-row: auto; }
+  .cos-boot-bay > .area-kernel, .cos-boot-bay > .area-clock, .cos-boot-bay > .area-compositor, .cos-boot-bay > .area-relay { grid-column: span 2; }
+  .cos-boot-bay > .area-memory, .cos-boot-bay > .area-clock { grid-row: span 2; }
+}
+
+/* Telemetry: a strip across the whole bottom. */
+.cos-boot-strip { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+.cos-boot-strip .cos-boot-panel { height: 7.2rem; }
 /* The memory log: fast, newest at the bottom, no headings. */
 .cos-boot-log {
-  flex: 1 1 0; min-height: 9em; overflow: hidden; border-top: 1px solid var(--boot-dim); padding: 0.3rem 0.5rem;
-  font-size: 0.62rem; line-height: 1.38; white-space: pre; color: var(--boot-dim);
+  flex: 1 1 0; min-height: 0; overflow: hidden; border-top: 1px solid var(--boot-dim); padding: 0.3rem 0.5rem;
+  /* Shrinks only if a full line (about 60 characters) wouldn't fit across the panel. */
+  font-size: min(0.62rem, (100cqw - 1rem) / 37); line-height: 1.38; white-space: pre; color: var(--boot-dim);
 }
 .cos-boot-log > div { overflow: hidden; text-overflow: clip; }
 .cos-boot-log .pass { color: var(--boot-dim); }
 .cos-boot-log .busy { color: var(--boot-fg); }
 .cos-boot-log .remap { color: #ffa630; }
 .cos-boot-log .proc { color: var(--boot-em); opacity: 0.8; }
-.cos-boot-panel.wide canvas { aspect-ratio: 16 / 8; }
-@media (max-width: 1100px) { .cos-boot-bay { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Narrow screens: everything stacks. */
+@media (max-width: 1100px) {
+  .cos-boot-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
+  .cos-boot-inner, .cos-boot-bay, .cos-boot-strip { grid-column: 1; grid-row: auto; }
+}
 @keyframes boot-panel-in { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 60% { opacity: 1; } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
 
 /* CRT power on: a dot stretches to a bright line, then the picture opens up. Power off is the reverse. */

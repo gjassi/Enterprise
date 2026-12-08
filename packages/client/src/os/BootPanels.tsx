@@ -8,13 +8,13 @@ import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Rng, hashSeed } from '@enterprise/shared';
 
 /** A caution colour that reads on every boot theme. */
-const AMBER = '#ffa630';
+export const AMBER = '#ffa630';
 
-interface Ink { fg: string; em: string; dim: string; bg: string }
+export interface Ink { fg: string; em: string; dim: string; bg: string }
 type Draw = (ctx: CanvasRenderingContext2D, w: number, h: number, ms: number, ink: Ink) => void;
 
 /** Sizes a canvas to its box at device resolution and calls draw every frame with ms since mount. */
-function useCanvasLoop(draw: Draw, settledAt: number) {
+export function useCanvasLoop(draw: Draw, settledAt: number) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawRef = useRef(draw);
   drawRef.current = draw;
@@ -50,17 +50,18 @@ function useCanvasLoop(draw: Draw, settledAt: number) {
   return ref;
 }
 
-function Panel({ title, status, wide, children }: { title: string; status: string; wide?: boolean; children: ReactNode }) {
+/** A panel in the bay; `area` names its place in the bay's grid (os.css). */
+export function Panel({ title, status, area, children }: { title: string; status: string; area: string; children: ReactNode }) {
   return (
-    <section className={`cos-boot-panel${wide ? ' wide' : ''}`}>
+    <section className={`cos-boot-panel area-${area}`}>
       <header><span>{title}</span><span className="dim">{status}</span></header>
       {children}
     </section>
   );
 }
 
-const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
-const fade = (hex: string, a: number) => {
+export const ease = (x: number) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
+export const fade = (hex: string, a: number) => {
   // Accepts #rgb or #rrggbb; anything else is returned as is.
   const m = hex.match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
   if (!m) return hex;
@@ -78,7 +79,7 @@ const fade = (hex: string, a: number) => {
    faint cloud and every so often each kind of sigil flares in reading order
    (ring, triangle, diamond, cross). */
 
-const SIGILS = ['ring', 'tri', 'dia', 'cross'] as const;
+export const SIGILS = ['ring', 'tri', 'dia', 'cross'] as const;
 
 
 /** The attractor's four settings at time s: each drifts slowly around a shape known to be rich, from the day's starting point. */
@@ -144,7 +145,7 @@ const STARS = (() => {
   }));
 })();
 
-function sigil(ctx: CanvasRenderingContext2D, kind: (typeof SIGILS)[number], x: number, y: number, r: number) {
+export function sigil(ctx: CanvasRenderingContext2D, kind: (typeof SIGILS)[number], x: number, y: number, r: number) {
   ctx.beginPath();
   if (kind === 'ring') ctx.arc(x, y, r * 0.85, 0, Math.PI * 2);
   else if (kind === 'tri') { ctx.moveTo(x, y - r); ctx.lineTo(x + r * 0.9, y + r * 0.6); ctx.lineTo(x - r * 0.9, y + r * 0.6); ctx.closePath(); }
@@ -251,7 +252,7 @@ export function StellarClockPanel({ dur, day }: { dur: number; day: number }) {
     ctx.fillText(slipping ? 'SLIP' : locked ? 'LOCK' : `ACQ ${Math.min(99, Math.floor(joined * 100)).toString().padStart(2, '0')}%`, 8, 14);
   }, dur);
 
-  return <Panel title="STELLAR REFERENCE" status="ref clock · 4" wide><canvas ref={ref} /></Panel>;
+  return <Panel title="STELLAR REFERENCE" status="ref clock · 4" area="clock"><canvas ref={ref} /></Panel>;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -269,11 +270,11 @@ const SCRUB_MS = 90;
 const BASE = 0x7f3a_0000_0000, CELL_SPAN = 0x1000;
 const LOG_LINES = 60;
 
-const hex = (n: number, digits: number) => n.toString(16).padStart(digits, '0');
-const randHex = (digits: number) => Array.from({ length: digits }, () => Math.floor(Math.random() * 16).toString(16)).join('');
+export const hex = (n: number, digits: number) => n.toString(16).padStart(digits, '0');
+export const randHex = (digits: number) => Array.from({ length: digits }, () => Math.floor(Math.random() * 16).toString(16)).join('');
 const addr = (cell: number, offset = 0) => `0x${hex(BASE + cell * CELL_SPAN + offset, 12)}`;
 /** Local wall time to the millisecond, from a high-resolution clock. */
-function clock(at: number) {
+export function clock(at: number) {
   const d = new Date(at);
   return `${[d.getHours(), d.getMinutes(), d.getSeconds()].map((v) => String(v).padStart(2, '0')).join(':')}.${String(d.getMilliseconds()).padStart(3, '0')}`;
 }
@@ -422,7 +423,7 @@ export function MemoryMapPanel({ dur }: { dur: number }) {
   }, dur);
 
   return (
-    <Panel title="MEMORY MAP" status="6.02e23 YB">
+    <Panel title="MEMORY MAP" status="6.02e23 YB" area="memory">
       <canvas ref={ref} />
       <div className="cos-boot-log" ref={logRef} />
     </Panel>

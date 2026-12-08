@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { clampDay, dayName, todayDay } from '@enterprise/shared';
 import { enterFullscreen } from './fullscreen';
 import { MemoryMapPanel, StellarClockPanel } from './BootPanels';
+import { CompositorPanel, KernelPanel, PeripheralsPanel, RelayPanel, SessionPanel, SignaturePanel, TelemetryStrip } from './BootInstruments';
 
 /** CRT effects: the screen powers on into a line then opens up, and collapses back to a dot on continue. Flip either off here. */
 const CRT_POWER_ON = true;
@@ -25,22 +26,23 @@ const HEADER = [
 /** Dotted out to one width so the OKs line up. */
 const check = (label: string) => `> ${label} `.padEnd(42, '.');
 /** Each check and how long it takes (ms). Checks with a panel take longer so the panel can play out. */
-const CHECK_LIST: { label: string; ms: number; panel?: 'memory' | 'clock' }[] = [
-  { label: 'Initializing COS-9 microkernel', ms: 900 },
+type PanelKind = 'kernel' | 'memory' | 'signature' | 'clock' | 'compositor' | 'relay' | 'peripherals' | 'session';
+const CHECK_LIST: { label: string; ms: number; panel?: PanelKind }[] = [
+  { label: 'Initializing COS-9 microkernel', ms: 2200, panel: 'kernel' },
   { label: 'Probing memory banks (6.02e23 YB)', ms: 3200, panel: 'memory' },
-  { label: 'Validating firmware signature', ms: 900 },
+  { label: 'Validating firmware signature', ms: 2600, panel: 'signature' },
   { label: 'Calibrating stellar reference clock', ms: 7000, panel: 'clock' },
-  { label: 'Loading display & window compositor', ms: 900 },
+  { label: 'Loading display & window compositor', ms: 2400, panel: 'compositor' },
   { label: 'Mounting ledger volume /dev/cc0', ms: 800 },
-  { label: 'Handshaking with relay buoy network', ms: 1100 },
-  { label: 'Scanning for unlicensed peripherals', ms: 900 },
+  { label: 'Handshaking with relay buoy network', ms: 3200, panel: 'relay' },
+  { label: 'Scanning for unlicensed peripherals', ms: 2800, panel: 'peripherals' },
   { label: 'Syncing local node preferences', ms: 700 },
-  { label: 'Verifying session security state', ms: 900 },
+  { label: 'Verifying session security state', ms: 2400, panel: 'session' },
 ];
 const CHECKS = CHECK_LIST.map((c) => check(c.label));
 const CHIPS = 6;
 
-/** Timeline in ms. The whole boot takes ~17 s, can't be skipped, and waits for Enter at the end. */
+/** Timeline in ms. The whole boot takes ~31 s, can't be skipped, and waits for Enter at the end. */
 const T_CRT = CRT_POWER_ON ? 1100 : 0;
 const T_HEADER = 160;
 /** Today's Calendar name appears once the header is out. */
@@ -124,8 +126,8 @@ export function Boot({ ready, operator, onDone }: {
   const checkOk = (i: number) => t >= CHECK_OK[i]!;
   // Chips light across the checks.
   const lit = finished ? CHIPS : Math.max(0, Math.min(CHIPS, Math.floor(((t - T_CHECK_START) / (T_CHECKS_END - T_CHECK_START)) * CHIPS) + (t >= T_CHECK_START ? 1 : 0)));
-  const panelShown = (kind: 'memory' | 'clock') => checkShown(CHECK_LIST.findIndex((c) => c.panel === kind));
-  const panelMs = (kind: 'memory' | 'clock') => CHECK_LIST.find((c) => c.panel === kind)!.ms;
+  const panelShown = (kind: PanelKind) => checkShown(CHECK_LIST.findIndex((c) => c.panel === kind));
+  const panelMs = (kind: PanelKind) => CHECK_LIST.find((c) => c.panel === kind)!.ms;
 
   return (
     <div className="cos-boot" role="status" aria-live="polite">
@@ -154,9 +156,17 @@ export function Boot({ ready, operator, onDone }: {
       </div>
       {/* Instrument bay: panels wake with their checks and keep running. Room for more. */}
       <div className="cos-boot-bay" aria-hidden="true">
+        {panelShown('kernel') && <KernelPanel dur={panelMs('kernel')} />}
         {panelShown('memory') && <MemoryMapPanel dur={panelMs('memory')} />}
+        {panelShown('signature') && <SignaturePanel dur={panelMs('signature')} />}
         {panelShown('clock') && <StellarClockPanel dur={panelMs('clock')} day={today} />}
+        {panelShown('compositor') && <CompositorPanel dur={panelMs('compositor')} />}
+        {panelShown('relay') && <RelayPanel dur={panelMs('relay')} />}
+        {panelShown('peripherals') && <PeripheralsPanel dur={panelMs('peripherals')} />}
+        {panelShown('session') && <SessionPanel dur={panelMs('session')} operator={operator} />}
       </div>
+      {/* Telemetry runs along the bottom from the first check on. */}
+      <div className="cos-boot-strip" aria-hidden="true">{t >= T_CHECK_START && <TelemetryStrip />}</div>
       </div>
     </div>
   );
