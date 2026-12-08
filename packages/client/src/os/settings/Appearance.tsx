@@ -5,11 +5,13 @@ import {
 } from '@enterprise/shared';
 import { isAvailable, openApp, os, useStore } from '../store';
 import { customs, refreshCustoms } from '../../customs/store';
+import { enterFullscreen, exitFullscreen, useIsFullscreen } from '../fullscreen';
 
 /** Swatches use the theme's own variables, scoped by data-theme on the preview. */
 const SWATCH_VARS = ['--win-frame', '--win-title-bg', '--term-bg', '--term-fg', '--bar-bg'];
 
 export function Appearance() {
+  const fullscreen = useIsFullscreen();
   const wallpaper = useStore(os, (s) => s.wallpaper);
   const wallpaperAt = useStore(os, (s) => s.wallpaperAt);
   const theme = useStore(os, (s) => s.theme);
@@ -103,6 +105,12 @@ export function Appearance() {
         ))}
       </div>
       <p className="cos-note">Scales all of COS-9 and its apps, text included.</p>
+
+      <h3>Display</h3>
+      <button className="cos-btn" onClick={() => { (fullscreen ? exitFullscreen() : enterFullscreen()).catch(() => {}); }}>
+        {fullscreen ? 'Exit full screen' : 'Enter full screen'}
+      </button>
+      <p className="cos-note">COS-9 goes full screen on every boot. Holding Esc also leaves full screen.</p>
     </>
   );
 }

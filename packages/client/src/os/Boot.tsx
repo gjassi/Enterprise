@@ -1,4 +1,13 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { clampDay, dayName, todayDay } from '@enterprise/shared';
+import { enterFullscreen } from './fullscreen';
+import { MemoryMapPanel, StellarClockPanel } from './BootPanels';
+
+/** CRT effects: the screen powers on into a line then opens up, and collapses back to a dot on continue. Flip either off here. */
+const CRT_POWER_ON = true;
+const CRT_POWER_OFF = true;
+/** How long the power-off takes before the desktop appears (matches os.css). */
+const CRT_OFF_MS = 650;
 
 const RULE = '====================================================';
 const HEADER = [
@@ -6,35 +15,69 @@ const HEADER = [
   { text: '   C O S M O S   A S T R O - L O G I C   C O R P .', cls: 'em' },
   { text: '   COS-9 // CORE OPERATING STANDARD', cls: '' },
   { text: '   All Rights Reserved.', cls: 'dim' },
+  { text: '   COS-9 is a registered trademark of Cosmos', cls: 'dim' },
+  { text: '   Astro-Logic Corp. Licensed, not sold. Use of', cls: 'dim' },
+  { text: '   this terminal constitutes acceptance of the', cls: 'dim' },
+  { text: '   COS-9 Operator Agreement (rev. 9.0.4) and all', cls: 'dim' },
+  { text: '   addenda. Patents pending in 14 systems.', cls: 'dim' },
   { text: RULE, cls: 'dim' },
 ];
-const CHECKS = [
-  '> Initializing COS-9 microkernel .........',
-  '> Loading display & window compositor ....',
-  '> Syncing local node preferences .........',
-  '> Verifying session security state .......',
+/** Dotted out to one width so the OKs line up. */
+const check = (label: string) => `> ${label} `.padEnd(42, '.');
+/** Each check and how long it takes (ms). Checks with a panel take longer so the panel can play out. */
+const CHECK_LIST: { label: string; ms: number; panel?: 'memory' | 'clock' }[] = [
+  { label: 'Initializing COS-9 microkernel', ms: 900 },
+  { label: 'Probing memory banks (6.02e23 YB)', ms: 3200, panel: 'memory' },
+  { label: 'Validating firmware signature', ms: 900 },
+  { label: 'Calibrating stellar reference clock', ms: 7000, panel: 'clock' },
+  { label: 'Loading display & window compositor', ms: 900 },
+  { label: 'Mounting ledger volume /dev/cc0', ms: 800 },
+  { label: 'Handshaking with relay buoy network', ms: 1100 },
+  { label: 'Scanning for unlicensed peripherals', ms: 900 },
+  { label: 'Syncing local node preferences', ms: 700 },
+  { label: 'Verifying session security state', ms: 900 },
 ];
+const CHECKS = CHECK_LIST.map((c) => check(c.label));
 const CHIPS = 6;
 
-/** Timeline in ms. The whole boot takes ~2.6 s and can be skipped at any point. */
-const T_HEADER = 120;
-const T_CHECK_START = 800;
-const T_CHECK = 380;
-const T_PROMPT = T_CHECK_START + CHECKS.length * T_CHECK + 260;
+/** Timeline in ms. The whole boot takes ~17 s, can't be skipped, and waits for Enter at the end. */
+const T_CRT = CRT_POWER_ON ? 1100 : 0;
+const T_HEADER = 160;
+/** Today's Calendar name appears once the header is out. */
+const T_DATE = T_CRT + (HEADER.length + 1) * T_HEADER;
+const T_CHECK_START = T_DATE + 400;
+/** When each check starts, and when it says OK (near its end). */
+const CHECK_AT = CHECK_LIST.map((_, i) => T_CHECK_START + CHECK_LIST.slice(0, i).reduce((n, c) => n + c.ms, 0));
+const CHECK_OK = CHECK_LIST.map((c, i) => CHECK_AT[i]! + c.ms * 0.85);
+const T_CHECKS_END = CHECK_AT[CHECK_LIST.length - 1]! + CHECK_LIST[CHECK_LIST.length - 1]!.ms;
+const T_PROMPT = T_CHECKS_END + 400;
 /** Quiet pause after the prompt prints before the chips start pulsing. */
 const T_PULSE_DELAY = 1500;
 
 /**
- * COS-9 boot screen. Lines appear on timers (no per-frame JS). The colour
- * chips light in sequence across the checks, settle, then after a pause pulse
- * slowly one after another until the user continues.
+ * COS-9 boot screen. Lines appear on timers. The colour chips light in
+ * sequence across the checks, settle, then after a pause pulse slowly one
+ * after another until the user continues. Some checks wake an instrument
+ * panel on the right, which keeps running after the boot is done. The boot
+ * can't be skipped; once the prompt prints, Enter continues.
  * `ready` is false until the session check finishes; continuing waits for it.
+ * The operator line under the checks shows who is signed in, once that's known.
+ * Continuing also puts the browser into full screen, for the first boot after a page load (a reboot already did, from its click).
  */
-export function Boot({ ready, onDone }: { ready: boolean; onDone: () => void }) {
+export function Boot({ ready, operator, onDone }: {
+  ready: boolean;
+  /** Signed-in email once the session check knows it; null with no session. */
+  operator?: string | null;
+  onDone: () => void;
+}) {
   const [t, setT] = useState(0);
+  // Today's formal name from the Calendar, e.g. "Orryxir Prime ⟁ 2nd Vigil of Trakethan Hollow", read once per boot.
+  const date = useMemo(() => dayName(clampDay(todayDay())), []);
   const [wantsOut, setWantsOut] = useState(false);
   const finished = t >= T_PROMPT;
   const [pulsing, setPulsing] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const today = useMemo(() => clampDay(todayDay()), []);
 
   useEffect(() => {
     if (!finished) return;
@@ -45,39 +88,48 @@ export function Boot({ ready, onDone }: { ready: boolean; onDone: () => void }) 
   useEffect(() => {
     if (finished) return;
     const steps = [
-      ...HEADER.map((_, i) => (i + 1) * T_HEADER),
-      ...CHECKS.flatMap((_, i) => [T_CHECK_START + i * T_CHECK, T_CHECK_START + i * T_CHECK + T_CHECK * 0.6]),
+      ...HEADER.map((_, i) => T_CRT + (i + 1) * T_HEADER),
+      T_DATE,
+      ...CHECK_AT, ...CHECK_OK,
       T_PROMPT,
     ];
     const timers = steps.map((at) => setTimeout(() => setT((cur) => Math.max(cur, at)), at));
     return () => timers.forEach(clearTimeout);
   }, [finished]);
 
-  // Any key or click: first skips to the end, then continues.
+  // Only Enter continues, and only once the boot is done. Nothing skips it.
   useEffect(() => {
-    const go = (e: Event) => {
-      if (e instanceof KeyboardEvent && (e.metaKey || e.ctrlKey || e.key === 'Tab')) return;
+    if (!finished) return;
+    const go = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
       e.preventDefault();
-      setT(T_PROMPT);
+      // Browsers only allow full screen from a key or click, so ask now, inside the handler.
+      enterFullscreen().catch(() => {});
       setWantsOut(true);
     };
     addEventListener('keydown', go);
-    addEventListener('pointerdown', go);
-    return () => { removeEventListener('keydown', go); removeEventListener('pointerdown', go); };
-  }, []);
+    return () => removeEventListener('keydown', go);
+  }, [finished]);
 
   useEffect(() => {
-    if (wantsOut && ready) onDone();
+    if (!wantsOut || !ready) return;
+    if (!CRT_POWER_OFF || matchMedia('(prefers-reduced-motion: reduce)').matches) { onDone(); return; }
+    setClosing(true);
+    const id = setTimeout(onDone, CRT_OFF_MS);
+    return () => clearTimeout(id);
   }, [wantsOut, ready, onDone]);
 
-  const headerShown = (i: number) => t >= (i + 1) * T_HEADER;
-  const checkShown = (i: number) => t >= T_CHECK_START + i * T_CHECK;
-  const checkOk = (i: number) => t >= T_CHECK_START + i * T_CHECK + T_CHECK * 0.6;
-  // Chips light across the four checks (6 chips over 4 checks).
-  const lit = finished ? CHIPS : Math.max(0, Math.min(CHIPS, Math.floor(((t - T_CHECK_START) / (CHECKS.length * T_CHECK)) * CHIPS) + (t >= T_CHECK_START ? 1 : 0)));
+  const headerShown = (i: number) => t >= T_CRT + (i + 1) * T_HEADER;
+  const checkShown = (i: number) => t >= CHECK_AT[i]!;
+  const checkOk = (i: number) => t >= CHECK_OK[i]!;
+  // Chips light across the checks.
+  const lit = finished ? CHIPS : Math.max(0, Math.min(CHIPS, Math.floor(((t - T_CHECK_START) / (T_CHECKS_END - T_CHECK_START)) * CHIPS) + (t >= T_CHECK_START ? 1 : 0)));
+  const panelShown = (kind: 'memory' | 'clock') => checkShown(CHECK_LIST.findIndex((c) => c.panel === kind));
+  const panelMs = (kind: 'memory' | 'clock') => CHECK_LIST.find((c) => c.panel === kind)!.ms;
 
   return (
     <div className="cos-boot" role="status" aria-live="polite">
+      <div className={`cos-boot-screen${CRT_POWER_ON ? ' crt-on' : ''}${closing ? ' crt-off' : ''}`}>
       <div className="cos-boot-inner">
         {HEADER.map((l, i) => (
           <div key={i} className={`cos-boot-line ${l.cls} ${headerShown(i) ? '' : 'hidden'}`}>{l.text}</div>
@@ -87,14 +139,24 @@ export function Boot({ ready, onDone }: { ready: boolean; onDone: () => void }) 
             <span key={i} className={`cos-chip ${i < lit ? 'on' : ''}`} style={{ color: `var(--chip-${i + 1})`, '--i': i } as CSSProperties} />
           ))}
         </div>
+        <div className={`cos-boot-date ${t >= T_DATE ? '' : 'hidden'}`} style={{ width: `${RULE.length}ch` }}><span>{date}</span></div>
         {CHECKS.map((c, i) => (
           <div key={c} className={`cos-boot-line ${checkShown(i) ? '' : 'hidden'}`}>
             {c} <span className="ok">{checkOk(i) ? 'OK' : ''}</span>
           </div>
         ))}
-        <div className={`cos-boot-prompt ${finished ? '' : 'hidden'}`} style={{ visibility: finished ? 'visible' : 'hidden' }}>
-          {wantsOut && !ready ? 'Contacting node...' : '[Press any key or click to continue]'}<span className="cursor" />
+        <div className={`cos-boot-line op ${finished && operator !== undefined ? '' : 'hidden'}`}>
+          {'  '}Operator: <span className={operator ? 'em' : 'dim'}>{operator ?? 'none (sign-in required)'}</span>
         </div>
+        <div className={`cos-boot-prompt ${finished ? '' : 'hidden'}`} style={{ visibility: finished ? 'visible' : 'hidden' }}>
+          {wantsOut && !ready ? 'Contacting node...' : '[Press ENTER to continue]'}<span className="cursor" />
+        </div>
+      </div>
+      {/* Instrument bay: panels wake with their checks and keep running. Room for more. */}
+      <div className="cos-boot-bay" aria-hidden="true">
+        {panelShown('memory') && <MemoryMapPanel dur={panelMs('memory')} />}
+        {panelShown('clock') && <StellarClockPanel dur={panelMs('clock')} day={today} />}
+      </div>
       </div>
     </div>
   );

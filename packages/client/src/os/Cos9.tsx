@@ -7,7 +7,7 @@ import { SessionContext, type Session } from './session';
 import {
   cachedLook, features, fitRect, flushOsState, gameClock, os, reconcileDesktop, setGameClock, startPersistence, stopPersistence, useStore,
 } from './store';
-import { useDocumentVisible } from './fullscreen';
+import { enterFullscreen, useDocumentVisible } from './fullscreen';
 import './apps';
 import { wallet } from '../wallet/store';
 import { cancelAll as cancelDownloads } from '../cosmostore/installer';
@@ -108,6 +108,8 @@ export function Cos9() {
   }, []);
 
   const reboot = useCallback(async () => {
+    // Go full screen before the boot sequence starts: this runs in the Reboot click, which browsers require.
+    enterFullscreen().catch(() => {});
     cancelDownloads();
     await flushNotes();
     await flushOsState();
@@ -119,14 +121,18 @@ export function Cos9() {
 
   const session: Session | null = useMemo(() => (me ? { email: me.user.email, devTools: me.devTools, logout, reboot } : null), [me, logout, reboot]);
 
-  if (phase === 'boot') return <Boot ready={me !== undefined} onDone={onBootDone} />;
+  if (phase === 'boot') return <Boot ready={me !== undefined} operator={me === undefined ? undefined : me?.user.email ?? null} onDone={onBootDone} />;
 
   if (phase === 'locked' || !session) {
     return (
       <LockScreen
-        onAuthed={async () => {
-          await enterDesktop();
-          setPhase('desktop');
+        onAuthed={() => {
+          // Signing in reboots into the desktop, full screen. The sign-in click or Enter still
+          // counts as the user's gesture here (browsers allow a few seconds), so full screen is allowed.
+          enterFullscreen().catch(() => {});
+          setMe(undefined);
+          setPhase('boot');
+          checkSession();
         }}
       />
     );
