@@ -498,7 +498,8 @@ export function TelemetryStrip() {
       S.next += 100;
     }
 
-    const cols = Math.max(4, Math.min(20, Math.floor((w - 8) / 78))), rows = 2;
+    // As many channels as fit: cells at least 70 px wide, up to three rows.
+    const cols = Math.max(4, Math.min(20, Math.floor((w - 8) / 70))), rows = Math.max(1, Math.min(3, Math.floor((h - 4) / 28)));
     const cw = (w - 8) / cols, rh = (h - 4) / rows;
     ctx.font = SMALL;
     for (let k = 0; k < Math.min(CHANNELS.length, cols * rows); k++) {
@@ -516,7 +517,7 @@ export function TelemetryStrip() {
       if (!online || hst.length < 2) continue;
       let lo = Infinity, hi = -Infinity;
       for (const q of hst) { lo = Math.min(lo, q); hi = Math.max(hi, q); }
-      const span = hi - lo || 1, top = y + 16, bot = y + rh - 6;
+      const span = hi - lo || 1, top = y + 15, bot = y + rh - 5;
       ctx.strokeStyle = hot ? AMBER : fade(ink.fg, 0.8);
       ctx.beginPath();
       hst.forEach((q, j) => {

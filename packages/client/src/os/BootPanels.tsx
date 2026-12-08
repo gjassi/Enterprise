@@ -154,14 +154,20 @@ export function sigil(ctx: CanvasRenderingContext2D, kind: (typeof SIGILS)[numbe
   ctx.stroke();
 }
 
-export function StellarClockPanel({ dur, day }: { dur: number; day: number }) {
+/** What the stellar reference is doing: acquiring, locked, slipping, or slipping for a while. */
+export type RefState = 'acq' | 'lock' | 'slip' | 'slip-long';
+/** A slip that lasts longer than this counts as a long one. */
+const LONG_SLIP_MS = 2500;
+
+export function StellarClockPanel({ dur, day, onState }: { dur: number; day: number; onState?: (s: RefState) => void }) {
   /** Each star's last and next point on the attractor, and which hop it is on. */
   const hops = useRef<{ from: [number, number]; to: [number, number]; n: number }[] | null>(null);
   const phases = useMemo(() => dayPhases(day), [day]);
   /** Seconds of drift skipped to get past collapsed shapes. */
   const skip = useRef(0);
   /** For the readouts: last frame's clock, the smoothed REF offset, and when the last collapse was skipped. */
-  const read = useRef({ s: 0, eff: 0, ref: 0, slipAt: -1e9 });
+  const read = useRef({ s: 0, eff: 0, ref: 0, slipAt: -1e9, slipFrom: -1, state: '' as RefState | '' });
+  const report = useRef(onState); report.current = onState;
 
   const ref = useCanvasLoop((ctx, w, h, ms, ink) => {
     const p = ms / dur, s = ms / 1000;
@@ -250,6 +256,11 @@ export function StellarClockPanel({ dur, day }: { dur: number; day: number }) {
     const slipping = ms - R.slipAt < 900;
     ctx.fillStyle = slipping ? AMBER : ink.dim;
     ctx.fillText(slipping ? 'SLIP' : locked ? 'LOCK' : `ACQ ${Math.min(99, Math.floor(joined * 100)).toString().padStart(2, '0')}%`, 8, 14);
+
+    // Tell the boot screen, only when the state changes.
+    if (slipping) { if (R.slipFrom < 0) R.slipFrom = ms; } else R.slipFrom = -1;
+    const state: RefState = slipping ? (ms - R.slipFrom > LONG_SLIP_MS ? 'slip-long' : 'slip') : locked ? 'lock' : 'acq';
+    if (state !== R.state) { R.state = state; report.current?.(state); }
   }, dur);
 
   return <Panel title="STELLAR REFERENCE" status="ref clock · 4" area="clock"><canvas ref={ref} /></Panel>;

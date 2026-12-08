@@ -119,20 +119,21 @@ button, input { font: inherit; }
   padding: 2.2rem 2.6rem; overflow: auto;
 }
 .cos-boot-screen {
-  display: grid; grid-template-columns: min(46rem, 92vw) minmax(0, 1fr); grid-template-rows: 1fr auto; gap: 1.6rem 3rem;
-  align-items: start; width: 100%; min-height: 100%; transform-origin: 50% 50%;
+  display: grid; grid-template-columns: min(46rem, 92vw) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto auto; gap: 0.9rem 3rem;
+  align-items: start; width: 100%; height: 100%; transform-origin: 50% 50%;
 }
 .cos-boot-inner { white-space: pre; grid-column: 1; grid-row: 1; }
 
 /*
- * Instrument bay: middle and right. Three columns of fixed-height rows; every
- * panel has its own place, so nothing shifts as they wake:
- *   kernel kernel memory / clock clock memory / clock clock signature /
- *   compositor compositor session / relay relay peripherals
+ * Screen: checks | bay, then compositor | relay at one height, then telemetry
+ * across everything. Sized to the screen so nothing runs off the bottom.
+ * Bay: kernel kernel memory / clock clock clock. Every panel has its own place,
+ * so nothing shifts as they wake. Shelved panels (signature, peripherals,
+ * session; Boot.tsx SHELVED) have no place yet.
  */
 .cos-boot-bay {
-  grid-column: 2; grid-row: 1; align-self: stretch; min-width: 0; padding-top: 0.4rem;
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(5, minmax(7rem, 1fr)); gap: 0.9rem;
+  grid-column: 2; grid-row: 1; align-self: stretch; min-width: 0; min-height: 0; padding-top: 0.4rem;
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr) minmax(0, 1.5fr); gap: 0.9rem;
 }
 .cos-boot-panel { container-type: inline-size; border: 1px solid var(--boot-dim); display: flex; flex-direction: column; min-width: 0; min-height: 0; animation: boot-panel-in 500ms ease-out both; }
 .cos-boot-panel header { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0.55rem; border-bottom: 1px solid var(--boot-dim); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--boot-em); }
@@ -140,26 +141,30 @@ button, input { font: inherit; }
 /* Every canvas fills what its panel has left. */
 .cos-boot-panel canvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; }
 .area-kernel { grid-column: 1 / span 2; grid-row: 1; }
-.area-memory { grid-column: 3; grid-row: 1 / span 2; }
-.area-clock { grid-column: 1 / span 2; grid-row: 2 / span 2; }
-.area-signature { grid-column: 3; grid-row: 3; }
-.area-compositor { grid-column: 1 / span 2; grid-row: 4; }
-.area-session { grid-column: 3; grid-row: 4; }
-.area-relay { grid-column: 1 / span 2; grid-row: 5; }
-.area-peripherals { grid-column: 3; grid-row: 5; }
+.area-memory { grid-column: 3; grid-row: 1; }
+.area-clock { grid-column: 1 / -1; grid-row: 2; }
+/* The low row: compositor under the checks, relay under the bay. */
+.cos-boot-low { grid-row: 2; height: 10rem; min-width: 0; }
+.cos-boot-low.left { grid-column: 1; }
+.cos-boot-low.right { grid-column: 2; }
+.cos-boot-low .cos-boot-panel { height: 100%; }
 /* The memory panel: the map on top, the log under it. */
 .area-memory canvas { flex: none; height: 8.5rem; }
-/* A narrower bay (laptops): two columns, panels packed in wake order. */
+/* A narrower bay (laptops): two columns. kernel memory / clock clock */
 @media (min-width: 1101px) and (max-width: 1480px) {
-  .cos-boot-bay { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: none; grid-auto-rows: 8.5rem; grid-auto-flow: row dense; }
-  .cos-boot-bay > .cos-boot-panel { grid-column: auto; grid-row: auto; }
-  .cos-boot-bay > .area-kernel, .cos-boot-bay > .area-clock, .cos-boot-bay > .area-compositor, .cos-boot-bay > .area-relay { grid-column: span 2; }
-  .cos-boot-bay > .area-memory, .cos-boot-bay > .area-clock { grid-row: span 2; }
+  .cos-boot-bay { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .area-kernel { grid-column: 1; }
+  .area-memory { grid-column: 2; }
+}
+/* Short screens: smaller text so the checks fit above the low row. */
+@media (min-width: 1101px) and (max-height: 860px) {
+  .cos-boot { font-size: 0.84rem; padding: 1.4rem 2rem; }
+  .cos-boot-low { height: 8.5rem; }
 }
 
 /* Telemetry: a strip across the whole bottom. */
-.cos-boot-strip { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
-.cos-boot-strip .cos-boot-panel { height: 7.2rem; }
+.cos-boot-strip { grid-column: 1 / -1; grid-row: 3; min-width: 0; }
+.cos-boot-strip .cos-boot-panel { height: 7.4rem; }
 /* The memory log: fast, newest at the bottom, no headings. */
 .cos-boot-log {
   flex: 1 1 0; min-height: 0; overflow: hidden; border-top: 1px solid var(--boot-dim); padding: 0.3rem 0.5rem;
@@ -171,10 +176,11 @@ button, input { font: inherit; }
 .cos-boot-log .busy { color: var(--boot-fg); }
 .cos-boot-log .remap { color: #ffa630; }
 .cos-boot-log .proc { color: var(--boot-em); opacity: 0.8; }
-/* Narrow screens: everything stacks. */
+/* Narrow screens: everything stacks, and the screen scrolls. */
 @media (max-width: 1100px) {
-  .cos-boot-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; }
-  .cos-boot-inner, .cos-boot-bay, .cos-boot-strip { grid-column: 1; grid-row: auto; }
+  .cos-boot-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto; height: auto; min-height: 100%; }
+  .cos-boot-inner, .cos-boot-bay, .cos-boot-low.left, .cos-boot-low.right, .cos-boot-strip { grid-column: 1; grid-row: auto; }
+  .cos-boot-bay { grid-template-rows: 14rem 16rem; }
 }
 @keyframes boot-panel-in { 0% { opacity: 0; clip-path: inset(0 0 100% 0); } 60% { opacity: 1; } 100% { opacity: 1; clip-path: inset(0 0 0 0); } }
 
@@ -199,7 +205,10 @@ button, input { font: inherit; }
 @media (prefers-reduced-motion: reduce) { .cos-boot-screen.crt-on, .cos-boot-screen.crt-off, .cos-boot-panel { animation: none; } }
 .cos-boot .em { color: var(--boot-em); }
 .cos-boot .dim { color: var(--boot-dim); }
-.cos-boot-date { text-align: right; color: var(--boot-em); opacity: 0.85; margin: -0.6rem 0 0.4rem; }
+.cos-boot-date { text-align: right; color: var(--boot-em); opacity: 0.85; margin: -0.6rem 0 0.4rem; transition: opacity 600ms ease; }
+/* The stellar reference slipping: a touch subtler, then dimmer if it keeps slipping. */
+.cos-boot-date.slip { opacity: 0.62; }
+.cos-boot-date.slip-long { opacity: 0.36; }
 .cos-boot-date > span { font-size: 0.78em; }
 .cos-boot-date.hidden { visibility: hidden; }
 .cos-boot .ok { color: var(--boot-em); }
@@ -213,7 +222,6 @@ button, input { font: inherit; }
 @keyframes chip-pulse { 0%, 30%, 100% { opacity: 0.85; box-shadow: 0 0 0 currentColor; } 12% { opacity: 1; box-shadow: 0 0 0.6rem currentColor; } }
 .cos-chips.pulsing .cos-chip.on { transition: none; animation: chip-pulse 7s ease-in-out infinite backwards; animation-delay: calc(var(--i) * 0.6s); }
 @media (prefers-reduced-motion: reduce) { .cos-chips.pulsing .cos-chip.on { animation: none; } }
-.cos-boot-line.op { margin-top: 0.5rem; color: var(--boot-dim); }
 .cos-boot-prompt { margin-top: 1.1rem; color: var(--boot-em); }
 .cos-boot-prompt .cursor { display: inline-block; width: 0.6em; height: 1.05em; background: var(--boot-fg); vertical-align: text-bottom; margin-left: 0.3em; animation: blink 1s steps(1) infinite; }
 

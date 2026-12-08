@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { clampDay, dayName, todayDay } from '@enterprise/shared';
 import { enterFullscreen } from './fullscreen';
-import { MemoryMapPanel, StellarClockPanel } from './BootPanels';
-import { CompositorPanel, KernelPanel, PeripheralsPanel, RelayPanel, SessionPanel, SignaturePanel, TelemetryStrip } from './BootInstruments';
+import { MemoryMapPanel, StellarClockPanel, type RefState } from './BootPanels';
+import { CompositorPanel, KernelPanel, RelayPanel, TelemetryStrip } from './BootInstruments';
 
 /** CRT effects: the screen powers on into a line then opens up, and collapses back to a dot on continue. Flip either off here. */
 const CRT_POWER_ON = true;
@@ -27,7 +27,7 @@ const HEADER = [
 const check = (label: string) => `> ${label} `.padEnd(42, '.');
 /** Each check and how long it takes (ms). Checks with a panel take longer so the panel can play out. */
 type PanelKind = 'kernel' | 'memory' | 'signature' | 'clock' | 'compositor' | 'relay' | 'peripherals' | 'session';
-const CHECK_LIST: { label: string; ms: number; panel?: PanelKind }[] = [
+const ALL_CHECKS: { label: string; ms: number; panel?: PanelKind }[] = [
   { label: 'Initializing COS-9 microkernel', ms: 2200, panel: 'kernel' },
   { label: 'Probing memory banks (6.02e23 YB)', ms: 3200, panel: 'memory' },
   { label: 'Validating firmware signature', ms: 2600, panel: 'signature' },
@@ -39,10 +39,17 @@ const CHECK_LIST: { label: string; ms: number; panel?: PanelKind }[] = [
   { label: 'Syncing local node preferences', ms: 700 },
   { label: 'Verifying session security state', ms: 2400, panel: 'session' },
 ];
+/**
+ * Panels on the shelf: built (BootInstruments.tsx) but not shown for now. Their
+ * checks run as plain quick lines. Take one out of this set to bring it back
+ * (it also needs a place in the bay's grid, os.css).
+ */
+const SHELVED = new Set<PanelKind>(['signature', 'peripherals', 'session']);
+const CHECK_LIST = ALL_CHECKS.map((c) => (c.panel && SHELVED.has(c.panel) ? { label: c.label, ms: 900 } : c));
 const CHECKS = CHECK_LIST.map((c) => check(c.label));
 const CHIPS = 6;
 
-/** Timeline in ms. The whole boot takes ~31 s, can't be skipped, and waits for Enter at the end. */
+/** Timeline in ms. The whole boot takes ~25 s, can't be skipped, and waits for Enter at the end. */
 const T_CRT = CRT_POWER_ON ? 1100 : 0;
 const T_HEADER = 160;
 /** Today's Calendar name appears once the header is out. */
@@ -63,12 +70,12 @@ const T_PULSE_DELAY = 1500;
  * panel on the right, which keeps running after the boot is done. The boot
  * can't be skipped; once the prompt prints, Enter continues.
  * `ready` is false until the session check finishes; continuing waits for it.
- * The operator line under the checks shows who is signed in, once that's known.
+ * Today's name appears once the stellar reference locks, and dims while it slips.
  * Continuing also puts the browser into full screen, for the first boot after a page load (a reboot already did, from its click).
  */
-export function Boot({ ready, operator, onDone }: {
+export function Boot({ ready, onDone }: {
   ready: boolean;
-  /** Signed-in email once the session check knows it; null with no session. */
+  /** Signed-in email once the session check knows it; null with no session. Unused while SessionPanel is shelved. */
   operator?: string | null;
   onDone: () => void;
 }) {
@@ -79,6 +86,7 @@ export function Boot({ ready, operator, onDone }: {
   const finished = t >= T_PROMPT;
   const [pulsing, setPulsing] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [refState, setRefState] = useState<RefState>('acq');
   const today = useMemo(() => clampDay(todayDay()), []);
 
   useEffect(() => {
@@ -141,15 +149,12 @@ export function Boot({ ready, operator, onDone }: {
             <span key={i} className={`cos-chip ${i < lit ? 'on' : ''}`} style={{ color: `var(--chip-${i + 1})`, '--i': i } as CSSProperties} />
           ))}
         </div>
-        <div className={`cos-boot-date ${t >= T_DATE ? '' : 'hidden'}`} style={{ width: `${RULE.length}ch` }}><span>{date}</span></div>
+        <div className={`cos-boot-date ${refState === 'acq' ? 'hidden' : refState === 'lock' ? '' : refState}`} style={{ width: `${RULE.length}ch` }}><span>{date}</span></div>
         {CHECKS.map((c, i) => (
           <div key={c} className={`cos-boot-line ${checkShown(i) ? '' : 'hidden'}`}>
             {c} <span className="ok">{checkOk(i) ? 'OK' : ''}</span>
           </div>
         ))}
-        <div className={`cos-boot-line op ${finished && operator !== undefined ? '' : 'hidden'}`}>
-          {'  '}Operator: <span className={operator ? 'em' : 'dim'}>{operator ?? 'none (sign-in required)'}</span>
-        </div>
         <div className={`cos-boot-prompt ${finished ? '' : 'hidden'}`} style={{ visibility: finished ? 'visible' : 'hidden' }}>
           {wantsOut && !ready ? 'Contacting node...' : '[Press ENTER to continue]'}<span className="cursor" />
         </div>
@@ -158,14 +163,13 @@ export function Boot({ ready, operator, onDone }: {
       <div className="cos-boot-bay" aria-hidden="true">
         {panelShown('kernel') && <KernelPanel dur={panelMs('kernel')} />}
         {panelShown('memory') && <MemoryMapPanel dur={panelMs('memory')} />}
-        {panelShown('signature') && <SignaturePanel dur={panelMs('signature')} />}
-        {panelShown('clock') && <StellarClockPanel dur={panelMs('clock')} day={today} />}
-        {panelShown('compositor') && <CompositorPanel dur={panelMs('compositor')} />}
-        {panelShown('relay') && <RelayPanel dur={panelMs('relay')} />}
-        {panelShown('peripherals') && <PeripheralsPanel dur={panelMs('peripherals')} />}
-        {panelShown('session') && <SessionPanel dur={panelMs('session')} operator={operator} />}
+        {panelShown('clock') && <StellarClockPanel dur={panelMs('clock')} day={today} onState={setRefState} />}
+        {/* Shelved: SignaturePanel, PeripheralsPanel, SessionPanel (see SHELVED). */}
       </div>
-      {/* Telemetry runs along the bottom from the first check on. */}
+      {/* The low row: compositor under the checks, relay under the bay, the same height. */}
+      <div className="cos-boot-low left" aria-hidden="true">{panelShown('compositor') && <CompositorPanel dur={panelMs('compositor')} />}</div>
+      <div className="cos-boot-low right" aria-hidden="true">{panelShown('relay') && <RelayPanel dur={panelMs('relay')} />}</div>
+      {/* Telemetry runs along the bottom, full width, from the first check on. */}
       <div className="cos-boot-strip" aria-hidden="true">{t >= T_CHECK_START && <TelemetryStrip />}</div>
       </div>
     </div>
