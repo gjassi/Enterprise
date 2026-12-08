@@ -159,6 +159,8 @@ export function StellarClockPanel({ dur, day }: { dur: number; day: number }) {
   const phases = useMemo(() => dayPhases(day), [day]);
   /** Seconds of drift skipped to get past collapsed shapes. */
   const skip = useRef(0);
+  /** For the readouts: last frame's clock, the smoothed REF offset, and when the last collapse was skipped. */
+  const read = useRef({ s: 0, eff: 0, ref: 0, slipAt: -1e9 });
 
   const ref = useCanvasLoop((ctx, w, h, ms, ink) => {
     const p = ms / dur, s = ms / 1000;
@@ -166,7 +168,18 @@ export function StellarClockPanel({ dur, day }: { dur: number; day: number }) {
     const cloud = ease((p - 0.72) / 0.25);
     // If the drift has wandered into a collapsed shape, race through it.
     let k = attractor(s + skip.current, phases);
+    const skipped = skip.current;
     for (let i = 0; i < 8 && coverage(k, 600) < COLLAPSED; i++) { skip.current += 0.25; k = attractor(s + skip.current, phases); }
+
+    // REF: how fast the attractor's settings are moving, as a tiny clock offset. Racing through
+    // a collapse speeds the drift up many times over, so REF jumps with it and then settles back.
+    const R = read.current, eff = s + skip.current;
+    if (skip.current > skipped) R.slipAt = ms;
+    const rate = s > R.s ? (eff - R.eff) / (s - R.s) : 1;
+    const ahead = attractor(eff + 0.01, phases);
+    const velocity = ((ahead.a - k.a) + (ahead.b - k.b) + (ahead.c - k.c) + (ahead.d - k.d)) / 0.01;
+    R.ref += (velocity * rate * 1e-4 - R.ref) * 0.08;
+    R.s = s; R.eff = eff;
     // The map stays within ±(1 + |c|) by ±(1 + |d|); scale that to fill the panel.
     const sx = (w * 0.46) / (1 + Math.abs(k.c)), sy = (h * 0.44) / (1 + Math.abs(k.d));
     const toPx = ([x, y]: [number, number]) => [w / 2 + x * sx, h / 2 + y * sy] as const;
@@ -230,15 +243,15 @@ export function StellarClockPanel({ dur, day }: { dur: number; day: number }) {
 
     // Readouts.
     ctx.fillStyle = ink.dim;
+    ctx.fillText(`REF ${R.ref >= 0 ? '+' : '−'}${Math.abs(R.ref).toFixed(8)} s`, 8, h - 8);
+    // ACQ: the share of stars captured by the attractor. SLIP: just raced through a collapse.
     const joined = STARS.filter((st) => p >= st.joins + 0.3).length / STARS.length;
-    const drift = locked ? (Math.sin(s * 1.7) * 0.00021 + Math.sin(s * 4.3) * 0.00007) : (1 - joined) * 0.4 + 0.001;
-    ctx.fillText(`REF ${drift >= 0 ? '+' : '−'}${Math.abs(drift).toFixed(5)} s`, 8, h - 8);
-    const label = `DAY ${day.toLocaleString('en-US')}`;
-    ctx.fillText(label, w - 8 - ctx.measureText(label).width, 14);
-    ctx.fillText(locked ? 'LOCK' : `ACQ ${Math.min(99, Math.floor(p * 105)).toString().padStart(2, '0')}%`, 8, 14);
+    const slipping = ms - R.slipAt < 900;
+    ctx.fillStyle = slipping ? AMBER : ink.dim;
+    ctx.fillText(slipping ? 'SLIP' : locked ? 'LOCK' : `ACQ ${Math.min(99, Math.floor(joined * 100)).toString().padStart(2, '0')}%`, 8, 14);
   }, dur);
 
-  return <Panel title="STELLAR REFERENCE" status="ref clock · 4 wheels" wide><canvas ref={ref} /></Panel>;
+  return <Panel title="STELLAR REFERENCE" status="ref clock · 4" wide><canvas ref={ref} /></Panel>;
 }
 
 /* ------------------------------------------------------------------------ */
