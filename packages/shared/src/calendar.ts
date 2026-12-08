@@ -59,31 +59,53 @@ export const CAL_STAR_NAMES: readonly (readonly string[])[] = CAL_WHEELS.map((w,
   return names;
 });
 
-/** Where star k of a wheel sits among that wheel's places (a fixed shuffle). */
-const PLACES: readonly (readonly number[])[] = CAL_WHEELS.map((w, i) => {
+export const clampDay = (d: number) => Math.min(CAL_LAST, Math.max(CAL_FIRST, Math.round(d)));
+
+/** How many days the stars keep their seats before a few of them trade, and how many pairs trade. Zero: the rings stay fixed. */
+export const CAL_EPOCH = 37;
+export const CAL_SEAT_SWAPS = 0;
+const EPOCHS = Math.ceil(CAL_SPAN / CAL_EPOCH);
+
+/** SEATS[wheel][epoch][star] = the place star k sits at during that epoch. */
+const SEATS: readonly (readonly (readonly number[])[])[] = CAL_WHEELS.map((w, i) => {
   const rng = new Rng(hashSeed('cal-places', i));
   const p = Array.from({ length: w.size }, (_, k) => k);
   for (let j = p.length - 1; j > 0; j--) {
     const r = Math.floor(rng.next() * (j + 1));
     [p[j], p[r]] = [p[r]!, p[j]!];
   }
-  return p;
+  const out: number[][] = [p.slice()];
+  for (let e = 1; e < EPOCHS; e++) {
+    for (let t = 0; t < CAL_SEAT_SWAPS; t++) {
+      const a = Math.floor(rng.next() * w.size), b = Math.floor(rng.next() * w.size);
+      [p[a], p[b]] = [p[b]!, p[a]!];
+    }
+    out.push(p.slice());
+  }
+  return out;
 });
-export const starPlace = (wheel: number, star: number) => PLACES[wheel]![star]!;
+/** Where star k of a wheel sits on a given day. */
+export const starPlace = (wheel: number, star: number, day: number) =>
+  SEATS[wheel]![Math.floor((clampDay(day) - CAL_FIRST) / CAL_EPOCH)]![star]!;
 
-export const clampDay = (d: number) => Math.min(CAL_LAST, Math.max(CAL_FIRST, Math.round(d)));
+/** The pull each wheel feels from the stars before it. */
+const twist = (i: number, before: readonly number[]) =>
+  i === 0 ? 0 : hashSeed('cal-twist', i, before.join('.')) % CAL_WHEELS[i]!.size;
 
 /** The day's star on each wheel. */
 export function dayToStars(day: number): number[] {
   const o = clampDay(day) - CAL_FIRST;
-  return CAL_WHEELS.map((w) => o % w.size);
+  const s: number[] = [];
+  CAL_WHEELS.forEach((w, i) => s.push((o % w.size + twist(i, s)) % w.size));
+  return s;
 }
 
 /** The one day that has exactly these stars. */
 export function starsToDay(stars: readonly number[]): number {
+  const s = CAL_WHEELS.map((w, i) => ((stars[i] ?? 0) % w.size + w.size) % w.size);
   let o = 0, step = 1;
   CAL_WHEELS.forEach((w, i) => {
-    const want = ((stars[i] ?? 0) % w.size + w.size) % w.size;
+    const want = (s[i]! - twist(i, s.slice(0, i)) + w.size) % w.size;
     while (o % w.size !== want) o += step;
     step *= w.size;
   });

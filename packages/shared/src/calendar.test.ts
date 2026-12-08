@@ -31,8 +31,10 @@ test('every selection of one star per wheel is a real day', () => {
 
 test('places are a shuffle of each wheel, names are stable and distinct per wheel', () => {
   CAL_WHEELS.forEach((w, i) => {
-    const places = new Set(Array.from({ length: w.size }, (_, k) => starPlace(i, k)));
-    assert.equal(places.size, w.size);
+    for (const day of [CAL_FIRST, 0, 999, CAL_LAST]) {
+      const places = new Set(Array.from({ length: w.size }, (_, k) => starPlace(i, k, day)));
+      assert.equal(places.size, w.size);
+    }
     assert.equal(new Set(CAL_STAR_NAMES[i]).size, w.size, `wheel ${i} names`);
   });
   assert.equal(dayName(0), dayName(0));
