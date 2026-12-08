@@ -3,7 +3,7 @@
  * with sanitizeOsState so a bad or stale payload can never break the desktop.
  */
 
-export const APP_IDS = ['enterprise', 'settings', 'store', 'drydock', 'browser', 'wallet', 'comet', 'notes', 'customs', 'static', 'nebula'] as const;
+export const APP_IDS = ['enterprise', 'settings', 'store', 'drydock', 'browser', 'wallet', 'comet', 'notes', 'customs', 'static', 'nebula', 'calendar'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 /** Apps that come from CosmoStore: absent until installed, and removable there. Everything else is built in. */

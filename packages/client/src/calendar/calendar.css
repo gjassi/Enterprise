@@ -1,0 +1,53 @@
+/* Calendar. Colours come from the COS-9 theme variables (os/themes.css). */
+.cal-app {
+  display: grid; grid-template-columns: 1fr 17rem; height: 100%; min-height: 0; outline: none;
+  background: var(--panel-bg); color: var(--panel-fg); font-family: var(--font-ui); font-size: 0.9rem;
+}
+
+.cal-sky { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-right: 1px solid var(--panel-edge); }
+.cal-sky svg { flex: 1; min-height: 0; width: 100%; display: block; user-select: none; }
+.cal-status {
+  flex: none; display: flex; gap: 0.8rem; align-items: baseline; padding: 0.35rem 0.8rem;
+  border-top: 1px solid var(--panel-edge); color: var(--panel-dim); font-size: 0.8rem; min-height: 1.6rem;
+}
+.cal-link { background: none; border: 0; padding: 0; color: var(--panel-accent); cursor: pointer; font: inherit; text-decoration: underline; }
+
+.cal-string { stroke: var(--panel-dim); stroke-width: 0.6; opacity: 0.35; }
+.cal-arc { stroke: var(--panel-edge); stroke-width: 0.9; fill: none; opacity: 0.7; stroke-dasharray: 2 5; }
+.cal-decoy { fill: var(--panel-dim); opacity: 0.7; }
+.cal-note { fill: var(--panel-dim); font-size: 11px; opacity: 0.55; font-family: var(--font-ui); }
+
+.cal-thread { fill: none; stroke: var(--panel-accent); stroke-width: 1.4; opacity: 0.55; stroke-linejoin: round; }
+.cal-pickline { stroke: var(--panel-fg); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.cal-pickline.met { stroke: var(--panel-accent); stroke-dasharray: none; stroke-width: 2.4; }
+
+.cal-star { cursor: pointer; }
+.cal-star path, .cal-star circle:not(.cal-hit):not(.cal-halo) { fill: none; stroke: var(--panel-fg); stroke-width: 1.5; }
+.cal-wheel.w0 .cal-star path { fill: var(--panel-bg); }
+.cal-hit { fill: transparent; stroke: none; }
+.cal-name { fill: var(--panel-dim); font-size: 9.5px; font-family: var(--font-ui); pointer-events: none; }
+.cal-star:hover path, .cal-star:hover circle:not(.cal-hit):not(.cal-halo) { stroke: var(--panel-accent); }
+.cal-star:hover .cal-name { fill: var(--panel-fg); }
+.cal-star.lit path, .cal-star.lit circle:not(.cal-hit):not(.cal-halo) { stroke: var(--panel-accent); stroke-width: 2.2; filter: drop-shadow(0 0 4px var(--panel-accent)); }
+.cal-star.lit .cal-name { fill: var(--panel-accent); }
+.cal-halo { fill: none; stroke: var(--panel-fg); stroke-width: 1; stroke-dasharray: 3 3; }
+
+.cal-side { overflow: auto; padding: 1rem 1rem 1.4rem; }
+.cal-kicker { color: var(--panel-dim); font-size: 0.75rem; letter-spacing: 0.2em; }
+.cal-day { font-size: 1.7rem; margin-top: 0.3rem; font-variant-numeric: tabular-nums; }
+.cal-dayname { color: var(--panel-dim); font-size: 0.8rem; margin-top: 0.2rem; line-height: 1.4; }
+.cal-today { display: inline-block; margin-top: 0.5rem; padding: 0.1rem 0.45rem; border: 1px solid var(--panel-accent); color: var(--panel-accent); font-size: 0.75rem; }
+.cal-nav { display: flex; gap: 0.4rem; margin-top: 0.9rem; }
+.cal-nav .cos-btn:disabled { opacity: 0.45; cursor: default; }
+.cal-side h3 { font-size: 0.75rem; font-weight: normal; color: var(--panel-dim); text-transform: uppercase; letter-spacing: 0.14em; margin: 1.3rem 0 0.5rem; }
+.cal-dim { color: var(--panel-dim); margin: 0; }
+.cal-event { margin-bottom: 0.7rem; }
+.cal-event strong { font-weight: normal; color: var(--panel-accent); }
+.cal-event p { margin: 0.25rem 0 0; color: var(--panel-dim); line-height: 1.45; font-size: 0.82rem; }
+.cal-marks { list-style: none; margin: 0; padding: 0; }
+.cal-marks button {
+  display: grid; grid-template-columns: 3.4rem 1fr; gap: 0.4rem; width: 100%; text-align: left; background: none; border: 0;
+  color: var(--panel-fg); padding: 0.3rem 0.2rem; cursor: pointer; font: inherit; font-size: 0.8rem; line-height: 1.35;
+}
+.cal-marks button span { color: var(--panel-dim); text-align: right; font-variant-numeric: tabular-nums; }
+.cal-marks button:hover, .cal-marks button.on { background: color-mix(in srgb, var(--panel-accent) 14%, transparent); }

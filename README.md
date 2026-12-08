@@ -168,9 +168,17 @@ Measured in Chrome (headless, 1440×900 at 2×, real mouse input over the DevToo
 
 The game's background refreshes render as React transitions, so a poll landing mid-drag is rendered in yielding slices instead of one 60 ms block.
 
+## Calendar
+
+A built-in app that looks like a simple calendar and isn't. Days are numbered from **Day 0** (1 Dec 2026, local time); the span runs from Day −1,000 to Day 4,004, and today is worked out from your clock. The left side is a sky of named stars, sigils, strings and marginalia; the right side is a plain day panel with ‹ / Today / ›, what happened on the day, and a list of marked days.
+
+- **Getting around:** the buttons, ← / → (T or Home for today), or a marked day. Or pick stars in the sky: once your strings meet, they take you to a day. Esc or "untie" lets go.
+- **What it means** is left for the operator to work out. Star names, positions and the strings are seeded and identical for everyone.
+- Rules and marked days: `packages/shared/src/calendar.ts`. The sky's layout: `packages/client/src/calendar/sky.ts`. Purely client-side; nothing is stored.
+
 ## CosmoStore and store apps
 
-Built-in apps (Enterprise Terminal, Settings, CosmoStore, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static and Lucky Nebula) are absent until installed from CosmoStore, which is also the only place to uninstall them.
+Built-in apps (Enterprise Terminal, Settings, CosmoStore, Calendar, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static and Lucky Nebula) are absent until installed from CosmoStore, which is also the only place to uninstall them.
 
 - **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`SIZE_KB` in `packages/client/src/cosmostore/installer.ts`, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
 - **State.** `installed` is part of the saved desktop state. When it changes the desktop is refitted with the same rule as feature flags: a removed app gives up its icon, pin and window (its size is kept); a new one takes the first empty cell.

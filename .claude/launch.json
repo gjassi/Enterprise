@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "enterprise", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 }
+    { "name": "enterprise", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
+    { "name": "api", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:api", "-w", "@enterprise/server"], "port": 4100 }
   ]
 }
