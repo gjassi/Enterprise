@@ -1,5 +1,6 @@
 /*
  * Built-in wallpapers: static CSS only (painted once, never animated).
+ * The premium Customs ones are static SVGs in ./wallpapers/.
  * Applied as .wp-<id> on the wallpaper layer and on Settings thumbnails.
  */
 .wp { position: absolute; inset: 0; overflow: hidden; background-color: var(--desk-bg); }
@@ -98,3 +99,11 @@
     repeating-linear-gradient(to bottom, rgba(0, 0, 0, 0.45) 0 2px, transparent 2px 4px),
     repeating-linear-gradient(to right, rgba(255, 80, 60, 0.06) 0 1px, rgba(80, 255, 120, 0.06) 1px 2px, rgba(60, 120, 255, 0.06) 2px 3px);
 }
+
+/* Premium Customs wallpapers: static vector art, centred and cropped to fill. */
+.wp-remnant, .wp-giant, .wp-warp, .wp-dyson, .wp-blackhole { background: #020206 center / cover no-repeat; }
+.wp-remnant { background-image: url('./wallpapers/remnant.svg'); }
+.wp-giant { background-image: url('./wallpapers/ringed-giant.svg'); }
+.wp-warp { background-image: url('./wallpapers/warp-lane.svg'); }
+.wp-dyson { background-image: url('./wallpapers/dyson-swarm.svg'); }
+.wp-blackhole { background-image: url('./wallpapers/event-horizon.svg'); }

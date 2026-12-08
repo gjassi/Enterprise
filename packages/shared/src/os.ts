@@ -24,7 +24,7 @@ export const THEME_NAMES: Record<ThemeId, string> = {
 /** UI scale presets: the only text-size control, for COS-9 and every app. */
 export const UI_SCALES = [0.85, 1, 1.15, 1.3, 1.5] as const;
 
-export const BUILTIN_WALLPAPERS = ['horizon', 'grid', 'dots', 'bands', 'aurora', 'scanlines'] as const;
+export const BUILTIN_WALLPAPERS = ['horizon', 'grid', 'dots', 'bands', 'aurora', 'scanlines', 'remnant', 'giant', 'warp', 'dyson', 'blackhole'] as const;
 export type WallpaperId = (typeof BUILTIN_WALLPAPERS)[number] | 'custom';
 export const WALLPAPER_NAMES: Record<(typeof BUILTIN_WALLPAPERS)[number], string> = {
   horizon: 'Horizon',
@@ -33,6 +33,11 @@ export const WALLPAPER_NAMES: Record<(typeof BUILTIN_WALLPAPERS)[number], string
   bands: 'Chroma Bands',
   aurora: 'Aurora',
   scanlines: 'Scanlines',
+  remnant: 'Remnant',
+  giant: 'Ringed Giant',
+  warp: 'Warp Lane',
+  dyson: 'Dyson Swarm',
+  blackhole: 'Event Horizon',
 };
 
 export const WALLPAPER_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'] as const;

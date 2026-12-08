@@ -16,6 +16,11 @@ export const CUSTOMS_ITEMS: readonly CustomsItem[] = [
   { id: 'theme.ice', kind: 'theme', ref: 'ice', name: 'Ice Terminal', blurb: 'Cold cyan phosphor with graphite hardware.', listPrice: 40 * CC_UNITS },
   { id: 'wallpaper.aurora', kind: 'wallpaper', ref: 'aurora', name: 'Aurora', blurb: 'Green and violet curtains over a dark sky.', listPrice: 15 * CC_UNITS },
   { id: 'wallpaper.scanlines', kind: 'wallpaper', ref: 'scanlines', name: 'Scanlines', blurb: 'A warm CRT glow, seen up close.', listPrice: 15 * CC_UNITS },
+  { id: 'wallpaper.remnant', kind: 'wallpaper', ref: 'remnant', name: 'Remnant', blurb: 'The glowing shell of a dead star, with a pulsar spinning at its heart.', listPrice: 120 * CC_UNITS },
+  { id: 'wallpaper.giant', kind: 'wallpaper', ref: 'giant', name: 'Ringed Giant', blurb: 'A banded gas giant and its rings, with a small moon keeping watch.', listPrice: 140 * CC_UNITS },
+  { id: 'wallpaper.warp', kind: 'wallpaper', ref: 'warp', name: 'Warp Lane', blurb: 'Starlight stretched into streaks at the moment of the jump.', listPrice: 160 * CC_UNITS },
+  { id: 'wallpaper.dyson', kind: 'wallpaper', ref: 'dyson', name: 'Dyson Swarm', blurb: 'A star caged in orbiting collector rings, with habitats catching its light.', listPrice: 200 * CC_UNITS },
+  { id: 'wallpaper.blackhole', kind: 'wallpaper', ref: 'blackhole', name: 'Event Horizon', blurb: 'A black hole wrapped in its burning disk, bending light around its edge.', listPrice: 250 * CC_UNITS },
 ];
 
 export const customsItem = (id: string) => CUSTOMS_ITEMS.find((i) => i.id === id);
