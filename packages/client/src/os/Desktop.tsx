@@ -222,7 +222,7 @@ const DesktopIcon = memo(function DesktopIcon({ id, pos, selected, pinned, onSel
         onSelect(id);
         openMenu(e.clientX, e.clientY, [
           { label: 'Open', action: () => openApp(id) },
-          pinned ? { label: 'Unpin from bar', action: () => unpinApp(id) } : { label: 'Pin to bar', action: () => pinApp(id) },
+          pinned ? { label: 'Unpin', action: () => unpinApp(id) } : { label: 'Pin', action: () => pinApp(id) },
         ]);
       }}
       aria-label={app.title}

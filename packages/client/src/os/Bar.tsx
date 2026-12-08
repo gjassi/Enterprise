@@ -85,9 +85,9 @@ export const Bar = memo(function Bar() {
         onClick={(e) => { if (!isPinned || e.detail === 0) toggleFromBar(id); }}
         onContextMenu={(e) => {
           e.preventDefault();
-          openMenu(e.clientX, e.clientY - 8, isPinned
-            ? [{ label: 'Open', action: () => openApp(id) }, { label: 'Unpin from bar', action: () => unpinApp(id) }]
-            : [{ label: 'Open', action: () => openApp(id) }, { label: 'Pin to bar', action: () => pinApp(id) }, { label: 'Close', action: () => closeApp(id), separatorBefore: true }]);
+          // An open app is brought to view by a plain click, so its menu offers Close instead of Open.
+          const first = w?.open ? { label: 'Close', action: () => closeApp(id) } : { label: 'Open', action: () => openApp(id) };
+          openMenu(e.clientX, e.clientY - 8, [first, isPinned ? { label: 'Unpin', action: () => unpinApp(id) } : { label: 'Pin', action: () => pinApp(id) }]);
         }}
       >
         <span className="cos-glyph small"><app.Icon /></span>
