@@ -28,7 +28,7 @@ const LISTING: Record<StoreAppId, { publisher: string; summary: string; uninstal
   },
   nebula: {
     publisher: 'Starlight Gaming Ltd.',
-    summary: 'A three-reel slot machine played with CosmoCoin. Line up three of a kind to win up to 100\u00d7 your bet. Needs a CosmoBank account.',
+    summary: 'A small casino played with CosmoCoin: a three-reel slot machine paying up to 100\u00d7 your bet, and blackjack against the dealer. Needs a CosmoBank account.',
     uninstallNote: 'Wins and losses already settled stay in your CosmoBank statement.',
   },
   comet: {

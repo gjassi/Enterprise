@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { bigint, bigserial, customType, pgTable, serial, integer, text, timestamp, real, boolean, jsonb, index, primaryKey, uniqueIndex, check } from 'drizzle-orm/pg-core';
-import type { Parts } from '@enterprise/shared';
+import type { BjRound, Parts } from '@enterprise/shared';
 
 const ts = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
 
@@ -322,3 +322,14 @@ export const ownedItems = pgTable(
   },
   (t) => [primaryKey({ columns: [t.userId, t.itemId] })],
 );
+
+/**
+ * Nebula Blackjack per user: the shoe (cards left, next first) and the current
+ * or last round, both hidden from the browser except through the public view.
+ */
+export const blackjackTables = pgTable('blackjack_tables', {
+  userId: integer('user_id').primaryKey().references(() => users.id, { onDelete: 'cascade' }),
+  shoe: jsonb('shoe').$type<number[]>().notNull(),
+  round: jsonb('round').$type<BjRound | null>(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});

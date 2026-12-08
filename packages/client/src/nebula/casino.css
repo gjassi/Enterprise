@@ -1,0 +1,52 @@
+/* Lucky Nebula casino: the menu and what every game shares (back button). Each game has its own palette. */
+.lnc-menu {
+  --ln-pink: #ff3df0;
+  --ln-cyan: #3df2ff;
+  --ln-gold: #ffe45c;
+  height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem; padding: 1.2rem 1.2rem 1.4rem;
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(255, 61, 240, 0.22), transparent 55%),
+    radial-gradient(ellipse at 90% 100%, rgba(46, 230, 197, 0.2), transparent 55%),
+    #0e0420;
+  color: #f6e9ff; font-family: var(--font-ui); font-size: 0.92rem;
+}
+.lnc-menu .ln-title { margin-top: 0.4rem; }
+.lnc-balance { text-align: center; }
+.lnc-balance span { display: block; color: #9c86c2; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.18em; }
+.lnc-balance strong { font-weight: normal; font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.lnc-games { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: 1rem; width: min(100%, 34rem); }
+.lnc-panel {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; padding: 1.2rem 1rem;
+  border-radius: 0.9rem; cursor: pointer; font: inherit; color: inherit; text-align: center; min-height: 16rem;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.lnc-panel:hover, .lnc-panel:focus-visible { transform: translateY(-3px); outline: none; }
+.lnc-name { font-size: 1.6rem; letter-spacing: 0.22em; text-transform: uppercase; }
+.lnc-blurb { font-size: 0.82rem; opacity: 0.8; line-height: 1.35; max-width: 14rem; }
+.lnc-slots {
+  background: radial-gradient(ellipse at 50% 20%, rgba(255, 61, 240, 0.35), transparent 70%), #1d0738;
+  border: 2px solid var(--ln-pink); box-shadow: 0 0 14px rgba(255, 61, 240, 0.45), inset 0 0 22px rgba(255, 61, 240, 0.2);
+}
+.lnc-slots .lnc-name { color: var(--ln-pink); text-shadow: 0 0 8px var(--ln-pink); }
+.lnc-slots:hover, .lnc-slots:focus-visible { box-shadow: 0 0 26px rgba(255, 61, 240, 0.8), inset 0 0 22px rgba(255, 61, 240, 0.3); }
+.lnc-bj {
+  background: radial-gradient(ellipse at 50% 20%, rgba(46, 230, 197, 0.3), transparent 70%), #04222a;
+  border: 2px solid #2ee6c5; box-shadow: 0 0 14px rgba(46, 230, 197, 0.45), inset 0 0 22px rgba(46, 230, 197, 0.18);
+}
+.lnc-bj .lnc-name { color: #ffd166; text-shadow: 0 0 8px rgba(255, 209, 102, 0.8); }
+.lnc-bj:hover, .lnc-bj:focus-visible { box-shadow: 0 0 26px rgba(46, 230, 197, 0.8), inset 0 0 22px rgba(46, 230, 197, 0.3); }
+.lnc-art-slots { display: flex; gap: 0.4rem; }
+.lnc-art-slots .ln-sym { width: 2.6rem; height: 2.6rem; filter: drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px currentColor); }
+.lnc-art-bj { --cw: 3.3rem; display: flex; }
+.lnc-art-bj .bj-card:first-child { transform: rotate(-9deg) translateX(0.5rem); }
+.lnc-art-bj .bj-card:last-child { transform: rotate(8deg) translateX(-0.5rem) translateY(0.2rem); }
+.lnc-note { color: #9c86c2; text-align: center; margin: 0; max-width: 26rem; }
+
+.lnc-back {
+  background: none; border: 1px solid currentColor; color: inherit; opacity: 0.75; font: inherit; font-size: 0.8rem;
+  padding: 0.25rem 0.65rem; border-radius: 999px; cursor: pointer; white-space: nowrap;
+}
+.lnc-back:hover:not(:disabled) { opacity: 1; }
+.lnc-back:disabled { opacity: 0.3; cursor: default; }
+.ln-app { position: relative; }
+.ln-app > .lnc-back { position: absolute; top: 0.7rem; left: 0.7rem; color: var(--ln-cyan); }

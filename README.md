@@ -189,9 +189,13 @@ Built-in apps (Enterprise Terminal, Settings, CosmoStore, Drydock, and the Navig
 - **Buying** grants the item and debits CosmoBank (`purchase` entry) in one transaction, so a refused payment grants nothing. It needs an open CosmoBank account.
 - **Enforced on the server:** saving desktop state with a theme or wallpaper you don't own falls back to Default/Horizon.
 
-## Lucky Nebula (slot machine)
+## Lucky Nebula (casino)
 
-A store app: a 3-reel, 1-line slot machine played with CosmoCoin. It needs a CosmoBank account. Pick a chip (1, 5, 10 or 25 CC) and spin (button, Space or Enter). Three of a kind on the middle line wins:
+A store app: a small casino played with CosmoCoin, which needs a CosmoBank account. It opens on a menu with one panel per game (Slots, Blackjack), each in its own colours, and the CosmoCoin balance; every game has a **‹ Casino** button back to the menu. If a blackjack hand is in play, the app opens straight into it. More games go in `GAMES` in `packages/client/src/nebula/NebulaApp.tsx`.
+
+### Slots
+
+A 3-reel, 1-line slot machine. Pick a chip (1, 5, 10 or 25 CC) and spin (button, Space or Enter). Three of a kind on the middle line wins:
 
 | Line | Pays | Chance (fair) |
 | --- | --- | --- |
@@ -206,6 +210,24 @@ A store app: a 3-reel, 1-line slot machine played with CosmoCoin. It needs a Cos
 - **House edge** comes from `SLOTS_HOUSE_EDGE` in `.env` (0 to 0.5, default 0 = fair; bad values mean fair). It's read on every request.
 - **Settlement.** `POST /api/nebula/spin { bet }` draws with `crypto.randomInt`, checks the balance covers the bet with the account row locked, and posts one net line through the ledger (kind `slots`, e.g. "bet 5, won 20 (Comet ×3)" for +CC 15), all in one transaction. A bet the balance can't cover is refused. There's no bailout: broke is broke. `GET /api/nebula` returns the chips, edge, odds and balance.
 - **Look.** Its own neon palette regardless of the COS-9 theme. The reels start the moment you spin and stop left to right on the server's result.
+
+### Blackjack
+
+One player against the dealer from a 6-deck shoe. Rules live in `packages/shared/src/blackjack.ts`:
+
+- Dealer stands on all 17s, including a 17 counting an ace as 11. Blackjack pays 3:2; other wins (doubled and split hands too) pay 1:1; a push returns the bet. No insurance, even money or surrender.
+- **Peek.** Under an ace or 10-value up card the dealer checks for blackjack (a short scan on the hole card). A dealer blackjack turns over at once and ends the round: you lose only the opening bet, or push with your own blackjack. A player blackjack (dealer none) is paid at once.
+- **Double** on any first two cards, after a split too: one more card, then the hand stands.
+- **Split** any pair, including any two 10-value cards (K + Q), up to 4 hands. Hands play left to right (the active one is outlined), and each split hand gets its second card when its turn comes. Split aces get one card each and can't be split again; ace + 10 after a split is 21 paid 1:1, not blackjack.
+- A hand reaching 21 stands by itself. If every hand busted, the dealer turns the hole card over and draws nothing.
+- **Betting.** Chips of 1, 5, 10 and 25 CC. Pick one (it sits under your hand) and **Place bet** to deal. Afterwards **Rebet** deals the same chip again and **Rebet ×2** two of them stacked; splits and doubles add a matching stack. Double and Split grey out when the balance can't cover another bet of the same size. Keys: H hit, S stand, D double, P split, Enter deal.
+- **Table.** Cards slide from the shoe in US order (player, dealer up, player, dealer hole face down), with a short pause before each dealer card; click the table during the dealer's turn to skip ahead. Totals follow each hand: "7 / 17" while an ace can still count 11, one number otherwise, and BLACKJACK, BUST and 21 each have their own badge. Lost bets are swept away.
+
+**Server-authoritative.** The server owns the shoe and every outcome (`packages/server/src/nebula/blackjack.ts`). Each shoe is 6 decks shuffled with Fisher–Yates using `crypto.randomInt`; `shuffle()` takes the random function, so tests pass the seeded `Rng` for a fixed shoe. Once half a shoe or fewer cards are left before a deal, a fresh shuffled shoe is appended under them. The browser only gets a public view: face-up cards, the hole card as `null` until the dealer plays, and a count of cards left. The shoe and any hand in play are kept per user in `blackjack_tables`, so a reload or reopen resumes exactly.
+
+- `GET /api/nebula/blackjack` returns the view (round, balance, chips, cards left).
+- `POST /api/nebula/blackjack/deal { chip, stack }` (stack 1 or 2) and `POST /api/nebula/blackjack/action { action, step }` (`hit`, `stand`, `double`, `split`) return the new view plus the events to act out (cards, peek, reveal, split, double, shuffle). `step` must match the round's, so a repeated click gets a 409 with the current view instead of acting twice; so does dealing while a hand is in play.
+- **Money.** The bet, each split and each double are debited the moment they're made, with the account row locked (a bet the balance can't cover is refused, so the balance never goes negative); a settled round pays back in one line. Ledger kind `blackjack`, memos like "bet 10", "split 10", "double 10", "paid CC 40.00 (win, win)".
 
 ## CosmoBank (personal CosmoCoin account)
 
