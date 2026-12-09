@@ -125,3 +125,14 @@ test('the browser app needs BROWSER_APP=on and DEV_TOOLS, else it is hidden and 
     if (saved.app === undefined) delete process.env.BROWSER_APP; else process.env.BROWSER_APP = saved.app;
   }
 });
+
+test('/api/config is public and returns the boot settings and switched-off apps', async () => {
+  const res = await app.inject({ method: 'GET', url: '/api/config' });
+  assert.equal(res.statusCode, 200);
+  const c = res.json();
+  assert.equal(typeof c.boot.speed, 'number');
+  assert.ok(['enter', 'any', 'auto'].includes(c.boot.exit));
+  assert.equal(typeof c.boot.panels.clock, 'boolean');
+  assert.ok(Array.isArray(c.appsOff));
+  assert.ok(!c.appsOff.includes('enterprise') && !c.appsOff.includes('settings'));
+});

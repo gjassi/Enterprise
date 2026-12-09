@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { APP_IDS, DEFAULT_OS_STATE, FEATURE_FLAGS, sanitizeOsState, type Features, type OsState } from '@enterprise/shared';
+import { APP_IDS, DEFAULT_OS_CONFIG, DEFAULT_OS_STATE, FEATURE_FLAGS, sanitizeOsState, type Features, type OsConfig, type OsState } from '@enterprise/shared';
 import { Login } from '../enterprise/Login';
 import { Boot } from './Boot';
 import { Desktop, Wallpaper } from './Desktop';
 import { SessionContext, type Session } from './session';
 import {
-  cachedLook, features, fitRect, flushOsState, gameClock, os, reconcileDesktop, setGameClock, startPersistence, stopPersistence, useStore,
+  cachedLook, features, fitRect, flushOsState, gameClock, os, osConfig, reconcileDesktop, setGameClock, startPersistence, stopPersistence, useStore,
 } from './store';
 import { enterFullscreen, useDocumentVisible } from './fullscreen';
 import './apps';
@@ -35,6 +35,28 @@ async function fetchOsState(): Promise<OsState> {
   if (!r.ok) return structuredClone(DEFAULT_OS_STATE);
   return sanitizeOsState((await r.json()).state);
 }
+
+/** COS-9 settings from .env. Unreachable server: the defaults. */
+async function fetchConfig(): Promise<OsConfig> {
+  try {
+    const r = await fetch('/api/config', { credentials: 'same-origin' });
+    return r.ok ? await r.json() : structuredClone(DEFAULT_OS_CONFIG);
+  } catch {
+    return structuredClone(DEFAULT_OS_CONFIG);
+  }
+}
+
+/** Fetch and apply the settings; an app switched on or off refits the desktop. */
+async function loadConfig(): Promise<OsConfig> {
+  const next = await fetchConfig();
+  const prev = osConfig.get();
+  osConfig.set(next);
+  if (prev.appsOff.join() !== next.appsOff.join()) reconcileDesktop();
+  return next;
+}
+
+/** Full screen, unless BOOT_FULLSCREEN=off. Call from a key or click handler. */
+const fullscreenForBoot = () => { if (osConfig.get().boot.fullscreen) enterFullscreen().catch(() => {}); };
 
 /** Restore windows on this screen size (remembered rects may come from a bigger monitor). */
 function fitWindows(s: OsState): OsState {
@@ -92,14 +114,18 @@ export function Cos9() {
       .catch(() => setMe(null));
   }, [enterDesktop]);
 
-  // A page load skips the boot: straight to the desktop if signed in, else the sign-in.
+  // A page load skips the boot (unless BOOT_ON_RELOAD=on): straight to the desktop if signed in, else the sign-in.
   useEffect(() => {
     let live = true;
-    enterDesktop()
-      .then((ok) => { if (live) setPhase(ok ? 'desktop' : 'locked'); })
+    loadConfig()
+      .then((c) => {
+        if (!live) return;
+        if (c.boot.onReload) { setPhase('boot'); checkSession(); return; }
+        return enterDesktop().then((ok) => { if (live) setPhase(ok ? 'desktop' : 'locked'); });
+      })
       .catch(() => { if (live) { setMe(null); setPhase('locked'); } });
     return () => { live = false; };
-  }, [enterDesktop]);
+  }, [enterDesktop, checkSession]);
 
   const onBootDone = useCallback(() => setPhase(me ? 'desktop' : 'locked'), [me]);
 
@@ -120,11 +146,12 @@ export function Cos9() {
 
   const reboot = useCallback(async () => {
     // Go full screen before the boot sequence starts: this runs in the Reboot click, which browsers require.
-    enterFullscreen().catch(() => {});
+    fullscreenForBoot();
     cancelDownloads();
     await flushNotes();
     await flushOsState();
     stopPersistence();
+    await loadConfig(); // .env edits apply on Reboot
     setMe(undefined);
     setPhase('boot');
     checkSession();
@@ -133,7 +160,7 @@ export function Cos9() {
   const session: Session | null = useMemo(() => (me ? { email: me.user.email, devTools: me.devTools, logout, reboot } : null), [me, logout, reboot]);
 
   if (phase === 'loading') return <div style={{ position: 'fixed', inset: 0, background: '#000' }} onContextMenu={(e) => e.preventDefault()} />;
-  if (phase === 'boot') return <Boot ready={me !== undefined} operator={me === undefined ? undefined : me?.user.email ?? null} onDone={onBootDone} />;
+  if (phase === 'boot') return <Boot config={osConfig.get().boot} ready={me !== undefined} operator={me === undefined ? undefined : me?.user.email ?? null} onDone={onBootDone} />;
 
   if (phase === 'locked' || !session) {
     return (
@@ -141,10 +168,14 @@ export function Cos9() {
         onAuthed={() => {
           // Signing in reboots into the desktop, full screen. The sign-in click or Enter still
           // counts as the user's gesture here (browsers allow a few seconds), so full screen is allowed.
-          enterFullscreen().catch(() => {});
+          fullscreenForBoot();
           setMe(undefined);
-          setPhase('boot');
-          checkSession();
+          if (osConfig.get().boot.onSignIn) { setPhase('boot'); checkSession(); return; }
+          // BOOT_ON_SIGN_IN=off: straight in.
+          setPhase('loading');
+          enterDesktop()
+            .then((ok) => setPhase(ok ? 'desktop' : 'locked'))
+            .catch(() => { setMe(null); setPhase('locked'); });
         }}
       />
     );
@@ -186,7 +217,7 @@ function SessionWatch({ onExpired }: { onExpired: () => void }) {
   useEffect(() => {
     if (!visible) return;
     let stop = false;
-    const tick = () => fetchMe().then((who) => {
+    const tick = () => Promise.all([fetchMe(), loadConfig()]).then(([who]) => {
       if (stop) return;
       if (!who) return onExpired();
       setGameClock(who);

@@ -9,6 +9,7 @@ import { getScale } from './game/time.js';
 import { devToolsEnabled } from './game/dev.js';
 import { users } from './db/schema.js';
 import { features, registerModules } from './modules.js';
+import { osConfig } from './config.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
 const app = Fastify({ logger: opts.logger === false ? false : { level: 'info' }, disableRequestLogging: true });
@@ -76,6 +77,9 @@ app.post<{ Body: { line?: string; readOnly?: boolean } }>('/api/command', async 
   const line = String(req.body?.line ?? '').slice(0, 600);
   return executeCommand(userId, line, { readOnly: req.body?.readOnly === true });
 });
+
+/** COS-9 settings from .env (boot, apps switched off). Public: the boot plays before anyone signs in. */
+app.get('/api/config', async () => osConfig());
 
 /** Cheap session check for the desktop: who is signed in, and the game clock if a company is running. */
 app.get('/api/me', async (req, reply) => {

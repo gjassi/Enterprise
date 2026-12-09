@@ -47,10 +47,13 @@ export const APP_IDS = Object.keys(APP_CATALOG) as readonly AppId[];
 export const STORE_APPS = APP_IDS.filter((id): id is StoreAppId => APP_CATALOG[id].source === 'store');
 export const isStoreApp = (id: AppId): id is StoreAppId => APP_CATALOG[id].source === 'store';
 
-/** An app is on the desktop when its flag (if any) is on and, for a store app, it's installed. */
-export function appAvailable(id: AppId, features: Features, installed: readonly StoreAppId[]): boolean {
+/**
+ * An app is on the desktop when it isn't switched off (APP_<ID>=off in .env), its
+ * flag (if any) is on and, for a store app, it's installed.
+ */
+export function appAvailable(id: AppId, features: Features, installed: readonly StoreAppId[], off: readonly AppId[] = []): boolean {
   const entry: CatalogEntry = APP_CATALOG[id];
-  return (!entry.flag || features[entry.flag]) && (!isStoreApp(id) || installed.includes(id));
+  return !off.includes(id) && (!entry.flag || features[entry.flag]) && (!isStoreApp(id) || installed.includes(id));
 }
 
 export const THEMES = ['default', 'beige', 'scifi', 'amber', 'ice'] as const;

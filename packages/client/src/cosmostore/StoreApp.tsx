@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { STORE_APPS, type StoreAppId } from '@enterprise/shared';
 import { APPS } from '../os/apps';
 import type { AppProps } from '../os/appDef';
-import { openApp, os, useStore } from '../os/store';
+import { openApp, os, osConfig, useStore } from '../os/store';
 import { cancel, downloads, install, uninstall, type Job } from './installer';
 import './store.css';
 
@@ -10,6 +10,7 @@ import './store.css';
 export function StoreApp(_: AppProps) {
   const installed = useStore(os, (s) => s.installed);
   const jobs = useStore(downloads, (d) => d);
+  const off = useStore(osConfig, (c) => c.appsOff);
   return (
     <div className="st-app">
       <header className="st-head">
@@ -17,7 +18,7 @@ export function StoreApp(_: AppProps) {
         <div className="st-sub">Apps for COS-9</div>
       </header>
       <ul className="st-list">
-        {STORE_APPS.map((id) => (
+        {STORE_APPS.filter((id) => !off.includes(id)).map((id) => (
           <Listing key={id} id={id} installed={installed.includes(id)} job={jobs[id]} />
         ))}
       </ul>

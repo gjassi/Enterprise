@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { clampDay, dayName, todayDay } from '@enterprise/shared';
+import { clampDay, dayName, todayDay, type BootConfig, type BootPanel } from '@enterprise/shared';
 import { enterFullscreen } from './fullscreen';
 import { MemoryMapPanel, StellarClockPanel, type RefState } from './BootPanels';
 import { CompositorPanel, KernelPanel, RelayPanel, SessionPanel, SignaturePanel, TelemetryStrip } from './BootInstruments';
 
-/** CRT effects: the screen powers on into a line then opens up, and collapses back to a dot on continue. Flip either off here. */
-const CRT_POWER_ON = true;
-const CRT_POWER_OFF = true;
-/** How long the power-off takes before the desktop appears (matches os.css). */
+/*
+ * Everything you'd want to tweak (CRT effects, speed, panels, how it's left,
+ * whether it can be skipped) is a BOOT_* setting in .env: see BootConfig in
+ * packages/shared/src/config.ts. This file is the sequence itself.
+ */
+
+/** How long the CRT power-on and power-off take (match os.css). They don't follow BOOT_SPEED. */
+const CRT_ON_MS = 1100;
 const CRT_OFF_MS = 650;
 
 const RULE = '====================================================';
@@ -40,50 +44,67 @@ const ALL_CHECKS: { label: string; ms: number; panel?: PanelKind }[] = [
   { label: 'Verifying session security state', ms: 2400, panel: 'session' },
 ];
 /**
- * Panels on the shelf: built (BootInstruments.tsx) but not shown for now. Their
- * checks run as plain quick lines. Take one out of this set to bring it back
- * (it also needs a place in the bay's grid, os.css).
+ * Panels on the shelf: built (BootInstruments.tsx) but not shown, with no place
+ * in the bay's grid (os.css). Their checks run as plain quick lines, like a
+ * panel switched off with BOOT_PANEL_<NAME>=off.
  */
 const SHELVED = new Set<PanelKind>(['peripherals']);
-const CHECK_LIST = ALL_CHECKS.map((c) => (c.panel && SHELVED.has(c.panel) ? { label: c.label, ms: 900 } : c));
-const CHECKS = CHECK_LIST.map((c) => check(c.label));
+const QUICK_CHECK_MS = 900;
+const CHECKS = ALL_CHECKS.map((c) => check(c.label));
 const CHIPS = 6;
+const PROMPTS: Record<BootConfig['exit'], string> = { enter: '[Press ENTER to continue]', any: '[Press any key to continue]', auto: 'Starting session...' };
 
-/** Timeline in ms. The whole boot takes ~25 s, can't be skipped, and waits for Enter at the end. */
-const T_CRT = CRT_POWER_ON ? 1100 : 0;
-const T_HEADER = 160;
-/** Today's Calendar name appears once the header is out. */
-const T_DATE = T_CRT + (HEADER.length + 1) * T_HEADER;
-const T_CHECK_START = T_DATE + 400;
-/** When each check starts, and when it says OK (near its end). */
-const CHECK_AT = CHECK_LIST.map((_, i) => T_CHECK_START + CHECK_LIST.slice(0, i).reduce((n, c) => n + c.ms, 0));
-const CHECK_OK = CHECK_LIST.map((c, i) => CHECK_AT[i]! + c.ms * 0.85);
-const T_CHECKS_END = CHECK_AT[CHECK_LIST.length - 1]! + CHECK_LIST[CHECK_LIST.length - 1]!.ms;
-const T_PROMPT = T_CHECKS_END + 400;
-/** Quiet pause after the prompt prints before the chips start pulsing. */
-const T_PULSE_DELAY = 1500;
+/**
+ * Timeline in ms. At BOOT_SPEED=1 the whole boot takes ~25 s and waits at the
+ * end; the speed divides every step except the CRT effects.
+ */
+function timeline(cfg: BootConfig) {
+  const k = 1 / cfg.speed;
+  const shown = (p?: PanelKind) => !!p && !SHELVED.has(p) && cfg.panels[p as BootPanel] !== false;
+  const list = ALL_CHECKS.map((c) => ({ panel: shown(c.panel) ? c.panel : undefined, ms: (shown(c.panel) || !c.panel ? c.ms : QUICK_CHECK_MS) * k }));
+  const crt = cfg.crtOn ? CRT_ON_MS : 0;
+  const header = 160 * k;
+  /** Today's Calendar name appears once the header is out. */
+  const date = crt + (HEADER.length + 1) * header;
+  const checkStart = date + 400 * k;
+  /** When each check starts, and when it says OK (near its end). */
+  const checkAt = list.map((_, i) => checkStart + list.slice(0, i).reduce((n, c) => n + c.ms, 0));
+  const checkOk = list.map((c, i) => checkAt[i]! + c.ms * 0.85);
+  const checksEnd = checkAt[list.length - 1]! + list[list.length - 1]!.ms;
+  return {
+    list, crt, header, date, checkStart, checkAt, checkOk, checksEnd,
+    prompt: checksEnd + 400 * k,
+    /** Quiet pause after the prompt prints before the chips start pulsing. */
+    pulseDelay: 1500,
+  };
+}
 
 /**
  * COS-9 boot screen. Lines appear on timers. The colour chips light in
  * sequence across the checks, settle, then after a pause pulse slowly one
  * after another until the user continues. Some checks wake an instrument
- * panel on the right, which keeps running after the boot is done. The boot
- * can't be skipped; once the prompt prints, Enter continues.
- * `ready` is false until the session check finishes; continuing waits for it.
+ * panel on the right, which keeps running after the boot is done. By default
+ * it can't be skipped and, once the prompt prints, Enter continues (BOOT_SKIPPABLE,
+ * BOOT_EXIT). `ready` is false until the session check finishes; continuing waits for it.
  * Today's name appears once the stellar reference locks, and dims while it slips.
- * Continuing also asks for full screen again, in case the sign-in or Reboot click didn't get it.
+ * Continuing also asks for full screen again (unless BOOT_FULLSCREEN=off), in case
+ * the sign-in or Reboot click didn't get it.
  */
-export function Boot({ ready, operator, onDone }: {
+export function Boot({ config, ready, operator, onDone }: {
+  /** The BOOT_* settings, read once when the boot starts. */
+  config: BootConfig;
   ready: boolean;
   /** Signed-in email once the session check knows it; null with no session. */
   operator?: string | null;
   onDone: () => void;
 }) {
+  const [cfg] = useState(config);
+  const T = useMemo(() => timeline(cfg), [cfg]);
   const [t, setT] = useState(0);
   // Today's formal name from the Calendar, e.g. "Orryxir Prime ⟁ 2nd Vigil of Trakethan Hollow", read once per boot.
   const date = useMemo(() => dayName(clampDay(todayDay())), []);
   const [wantsOut, setWantsOut] = useState(false);
-  const finished = t >= T_PROMPT;
+  const finished = t >= T.prompt;
   const [pulsing, setPulsing] = useState(false);
   const [closing, setClosing] = useState(false);
   const [refState, setRefState] = useState<RefState>('acq');
@@ -91,55 +112,81 @@ export function Boot({ ready, operator, onDone }: {
 
   useEffect(() => {
     if (!finished) return;
-    const id = setTimeout(() => setPulsing(true), T_PULSE_DELAY);
+    const id = setTimeout(() => setPulsing(true), T.pulseDelay);
     return () => clearTimeout(id);
-  }, [finished]);
+  }, [finished, T]);
 
   useEffect(() => {
     if (finished) return;
     const steps = [
-      ...HEADER.map((_, i) => T_CRT + (i + 1) * T_HEADER),
-      T_DATE,
-      ...CHECK_AT, ...CHECK_OK,
-      T_PROMPT,
+      ...HEADER.map((_, i) => T.crt + (i + 1) * T.header),
+      T.date,
+      ...T.checkAt, ...T.checkOk,
+      T.prompt,
     ];
     const timers = steps.map((at) => setTimeout(() => setT((cur) => Math.max(cur, at)), at));
     return () => timers.forEach(clearTimeout);
-  }, [finished]);
+  }, [finished, T]);
 
-  // Only Enter continues, and only once the boot is done. Nothing skips it.
+  // Browsers only allow full screen from a key or click, so ask inside the handler.
+  const leave = () => {
+    if (cfg.fullscreen) enterFullscreen().catch(() => {});
+    setWantsOut(true);
+  };
+
+  // Once the boot is done: Enter continues (BOOT_EXIT=enter), any key or click (any), or it goes on its own (auto).
   useEffect(() => {
     if (!finished) return;
-    const go = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter') return;
+    if (cfg.exit === 'auto') {
+      const id = setTimeout(() => setWantsOut(true), cfg.autoExitMs);
+      return () => clearTimeout(id);
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (cfg.exit === 'enter' && e.key !== 'Enter') return;
       e.preventDefault();
-      // Browsers only allow full screen from a key or click, so ask now, inside the handler.
-      enterFullscreen().catch(() => {});
-      setWantsOut(true);
+      leave();
     };
-    addEventListener('keydown', go);
-    return () => removeEventListener('keydown', go);
-  }, [finished]);
+    const onClick = () => leave();
+    addEventListener('keydown', onKey);
+    if (cfg.exit === 'any') addEventListener('pointerdown', onClick);
+    return () => { removeEventListener('keydown', onKey); removeEventListener('pointerdown', onClick); };
+  }, [finished, cfg]);
+
+  // BOOT_SKIPPABLE=on: Esc jumps to the end and leaves (after the session check).
+  useEffect(() => {
+    if (!cfg.skippable || finished) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      setT(T.prompt);
+      leave();
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [cfg, finished, T]);
 
   useEffect(() => {
     if (!wantsOut || !ready) return;
-    if (!CRT_POWER_OFF || matchMedia('(prefers-reduced-motion: reduce)').matches) { onDone(); return; }
+    if (!cfg.crtOff || matchMedia('(prefers-reduced-motion: reduce)').matches) { onDone(); return; }
     setClosing(true);
     const id = setTimeout(onDone, CRT_OFF_MS);
     return () => clearTimeout(id);
   }, [wantsOut, ready, onDone]);
 
-  const headerShown = (i: number) => t >= T_CRT + (i + 1) * T_HEADER;
-  const checkShown = (i: number) => t >= CHECK_AT[i]!;
-  const checkOk = (i: number) => t >= CHECK_OK[i]!;
+  const headerShown = (i: number) => t >= T.crt + (i + 1) * T.header;
+  const checkShown = (i: number) => t >= T.checkAt[i]!;
+  const checkOk = (i: number) => t >= T.checkOk[i]!;
   // Chips light across the checks.
-  const lit = finished ? CHIPS : Math.max(0, Math.min(CHIPS, Math.floor(((t - T_CHECK_START) / (T_CHECKS_END - T_CHECK_START)) * CHIPS) + (t >= T_CHECK_START ? 1 : 0)));
-  const panelShown = (kind: PanelKind) => checkShown(CHECK_LIST.findIndex((c) => c.panel === kind));
-  const panelMs = (kind: PanelKind) => CHECK_LIST.find((c) => c.panel === kind)!.ms;
+  const lit = finished ? CHIPS : Math.max(0, Math.min(CHIPS, Math.floor(((t - T.checkStart) / (T.checksEnd - T.checkStart)) * CHIPS) + (t >= T.checkStart ? 1 : 0)));
+  // The date waits for the stellar reference to lock; with that panel off it shows after the header.
+  const dateState: RefState = T.list.some((c) => c.panel === 'clock') ? refState : t >= T.date ? 'lock' : 'acq';
+  /** A panel shows once its check starts, unless it's shelved or switched off. */
+  const panelShown = (kind: PanelKind) => { const i = T.list.findIndex((c) => c.panel === kind); return i >= 0 && checkShown(i); };
+  const panelMs = (kind: PanelKind) => T.list.find((c) => c.panel === kind)?.ms ?? 0;
 
   return (
     <div className="cos-boot" role="status" aria-live="polite">
-      <div className={`cos-boot-screen${CRT_POWER_ON ? ' crt-on' : ''}${closing ? ' crt-off' : ''}`}>
+      <div className={`cos-boot-screen${cfg.crtOn ? ' crt-on' : ''}${closing ? ' crt-off' : ''}`}>
       <div className="cos-boot-inner">
         {HEADER.map((l, i) => (
           <div key={i} className={`cos-boot-line ${l.cls} ${headerShown(i) ? '' : 'hidden'}`}>{l.text}</div>
@@ -149,14 +196,14 @@ export function Boot({ ready, operator, onDone }: {
             <span key={i} className={`cos-chip ${i < lit ? 'on' : ''}`} style={{ color: `var(--chip-${i + 1})`, '--i': i } as CSSProperties} />
           ))}
         </div>
-        <div className={`cos-boot-date ${refState === 'acq' ? 'hidden' : refState === 'lock' ? '' : refState}`} style={{ width: `${RULE.length}ch` }}><span>{date}</span></div>
+        <div className={`cos-boot-date ${dateState === 'acq' ? 'hidden' : dateState === 'lock' ? '' : dateState}`} style={{ width: `${RULE.length}ch` }}><span>{date}</span></div>
         {CHECKS.map((c, i) => (
           <div key={c} className={`cos-boot-line ${checkShown(i) ? '' : 'hidden'}`}>
             {c} <span className="ok">{checkOk(i) ? 'OK' : ''}</span>
           </div>
         ))}
         <div className={`cos-boot-prompt ${finished ? '' : 'hidden'}`} style={{ visibility: finished ? 'visible' : 'hidden' }}>
-          {wantsOut && !ready ? 'Contacting node...' : '[Press ENTER to continue]'}<span className="cursor" />
+          {wantsOut && !ready ? 'Contacting node...' : PROMPTS[cfg.exit]}<span className="cursor" />
         </div>
       </div>
       {/* Instrument bay: panels wake with their checks and keep running. Room for more. */}
@@ -174,7 +221,7 @@ export function Boot({ ready, operator, onDone }: {
       </div>
       <div className="cos-boot-low right" aria-hidden="true">{panelShown('relay') && <RelayPanel dur={panelMs('relay')} />}</div>
       {/* Telemetry runs along the bottom, full width, from the first check on. */}
-      <div className="cos-boot-strip" aria-hidden="true">{t >= T_CHECK_START && <TelemetryStrip />}</div>
+      <div className="cos-boot-strip" aria-hidden="true">{cfg.telemetry && t >= T.checkStart && <TelemetryStrip />}</div>
       </div>
     </div>
   );

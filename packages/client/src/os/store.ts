@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
-  APP_IDS, DEFAULT_OS_STATE, FEATURE_FLAGS, appAvailable, isStoreApp, reconcileApps, sanitizeOsState,
-  type AppId, type Features, type OsState, type Rect, type StoreAppId, type WindowState,
+  APP_IDS, DEFAULT_OS_CONFIG, DEFAULT_OS_STATE, FEATURE_FLAGS, appAvailable, isStoreApp, reconcileApps, sanitizeOsState,
+  type AppId, type Features, type OsConfig, type OsState, type Rect, type StoreAppId, type WindowState,
 } from '@enterprise/shared';
 
 /* ---------- Minimal external store ---------- */
@@ -55,12 +55,18 @@ export const selectIcon = (id: AppId | null) => { if (ui.get().selectedIcon !== 
 /** Server feature flags (from /api/me). Apps behind a flag (APP_CATALOG) stay hidden until it's on. */
 export const features = createStore<Features>(Object.fromEntries(FEATURE_FLAGS.map((f) => [f, false])) as Features);
 
-export const isAvailable = (id: AppId) => appAvailable(id, features.get(), os.get().installed);
+/** COS-9 settings from .env (GET /api/config): boot behaviour and apps switched off. */
+export const osConfig = createStore<OsConfig>(structuredClone(DEFAULT_OS_CONFIG));
+/** Switched off in .env (APP_<ID>=off): hidden everywhere, CosmoStore included. */
+export const isSwitchedOff = (id: AppId) => osConfig.get().appsOff.includes(id);
+
+export const isAvailable = (id: AppId) => appAvailable(id, features.get(), os.get().installed, osConfig.get().appsOff);
 /** Reactive availability check for components. */
 export function useAvailable(): (id: AppId) => boolean {
   const f = useStore(features, (x) => x);
   const installed = useStore(os, (s) => s.installed);
-  return (id) => appAvailable(id, f, installed);
+  const off = useStore(osConfig, (c) => c.appsOff);
+  return (id) => appAvailable(id, f, installed, off);
 }
 
 /**
@@ -69,7 +75,7 @@ export function useAvailable(): (id: AppId) => boolean {
  * new ones take the next free cell.
  */
 export function reconcileDesktop() {
-  os.set((s) => reconcileApps(s, APP_IDS.filter((id) => appAvailable(id, features.get(), s.installed)), iconGrid().rows));
+  os.set((s) => reconcileApps(s, APP_IDS.filter((id) => appAvailable(id, features.get(), s.installed, osConfig.get().appsOff)), iconGrid().rows));
 }
 
 /** Add or remove a store app, then refit the desktop. Only CosmoStore calls these. */

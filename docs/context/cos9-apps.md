@@ -29,7 +29,7 @@ TypeScript enforces steps 1, 3 and 4: `APPS` is typed over every `AppId`, a stor
 
 ## Availability
 
-`appAvailable` in `shared/src/os.ts` decides what shows: store apps once installed, and an app with a `flag` only while the server has that flag on (`/api/me` → `features`). To put an app behind a new switch: add the name to `FEATURE_FLAGS` (shared), say how the server decides it in `FLAGS` in `server/src/modules.ts`, and give the app (and its server module, if any) `flag: '<name>'`. A flagged server module isn't registered at all while the flag is off. Desktop cells, pins and windows are reconciled automatically when availability changes.
+`appAvailable` in `shared/src/os.ts` decides what shows: store apps once installed, an app with a `flag` only while the server has that flag on (`/api/me` → `features`), and never an app switched off in `.env` (`APP_<ID>=off`, sent in `GET /api/config` as `appsOff`; Enterprise and Settings can't be). A new app gets its switch for free: the key is derived from its id (`appEnvKey`); add a line for it to `.env.example`. To put an app behind a new switch: add the name to `FEATURE_FLAGS` (shared), say how the server decides it in `FLAGS` in `server/src/modules.ts`, and give the app (and its server module, if any) `flag: '<name>'`. A flagged server module isn't registered at all while the flag is off. Desktop cells, pins and windows are reconciled automatically when availability changes.
 
 ## Talking to the server
 
@@ -40,3 +40,8 @@ TypeScript enforces steps 1, 3 and 4: `APPS` is typed over every `AppId`, a stor
 ## Local state
 
 Small per-browser things (drafts, preferences) go in `localStorage`, under keys prefixed with the app id (`halting:draft:<id>`). Anything that matters across devices goes on the server.
+
+## Settings in .env
+
+COS-9's own knobs (boot behaviour, apps switched off) are `.env` settings, server-wide, defaulting to how COS-9 behaves without them. To add one: a field and default in `BootConfig` / `OsConfig` and a line in `parseOsConfig` (`shared/src/config.ts`, bad values fall back to the default), a documented line in `.env.example`, then read it on the client from the `osConfig` store (`client/src/os/store.ts`). The API re-reads `.env` per request in development (`server/src/config.ts`), so no restart is needed; the client loads it on page load, Reboot, and once a minute while signed in. The boot reads its settings once when it starts.
+
