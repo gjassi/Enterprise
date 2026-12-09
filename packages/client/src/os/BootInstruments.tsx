@@ -92,7 +92,7 @@ export function KernelPanel({ dur }: { dur: number }) {
    order. Afterwards the seal turns, and every so often it all re-verifies. */
 
 const FW_HASH = (() => { const r = new Rng(hashSeed('fw-9.0.4')); return Array.from({ length: 64 }, () => '0123456789abcdef'[Math.floor(r.next() * 16)]!).join(''); })();
-const dumpLine = (n: number) => `${hex(n * 16, 6)} ${Array.from({ length: 8 }, (_, j) => hex(hashSeed('fw-dump', n, j) & 0xff, 2)).join(' ')}`;
+const dumpLine = (n: number, bytes = 8) => `${hex(n * bytes * 2, 6)} ${Array.from({ length: bytes }, (_, j) => hex(hashSeed('fw-dump', n, j) & 0xff, 2)).join(' ')}`;
 
 export function SignaturePanel({ dur }: { dur: number }) {
   const st = useRef({ verifyAt: 0, verifyMs: dur * 0.85, next: dur + 25000 });
@@ -103,6 +103,8 @@ export function SignaturePanel({ dur }: { dur: number }) {
     const verifying = v < 1;
     ctx.font = SMALL;
     const cwid = ctx.measureText('0').width;
+    // Wide: hash over the dump on the left, the seal on the right. Tall: hash and a short dump side by side, the seal under them.
+    const tall = h > w * 0.75 || w < 260;
 
     // The hash: each character churns until its turn comes.
     for (let i = 0; i < 64; i++) {
@@ -114,14 +116,22 @@ export function SignaturePanel({ dur }: { dur: number }) {
     // Hex dump: scrolls while verifying.
     const first = verifying ? Math.floor(ms / 35) : Math.floor((S.verifyAt + S.verifyMs) / 35);
     ctx.fillStyle = verifying ? fade(ink.fg, 0.7) : fade(ink.dim, 0.8);
-    const dumpTop = 13 + 4 * 11 + 6, dumpLines = Math.max(1, Math.floor((h - 18 - dumpTop) / 11));
-    for (let k = 0; k < dumpLines; k++) ctx.fillText(dumpLine(first + k), 8, dumpTop + k * 11);
+    if (tall) {
+      const dx = 8 + 16 * cwid + 10;
+      // Just the bytes, no address: the column is narrow.
+      if (w - dx - 6 >= 11 * cwid) for (let k = 0; k < 4; k++) ctx.fillText(dumpLine(first + k, 4).slice(7), dx, 13 + k * 11);
+    } else {
+      const dumpTop = 13 + 4 * 11 + 6, dumpLines = Math.max(1, Math.floor((h - 18 - dumpTop) / 11));
+      for (let k = 0; k < dumpLines; k++) ctx.fillText(dumpLine(first + k), 8, dumpTop + k * 11);
+    }
 
     // The seal.
     const firstDone = ms >= dur * 0.85;
     const draw = firstDone ? 1 : ease((v - 0.82) / 0.18);
     if (draw > 0) {
-      const cx = w * 0.79, cy = h * 0.44, r = Math.min(w * 0.17, h * 0.36);
+      const sealTop = 13 + 4 * 11, sealBot = h - 20;
+      const cx = tall ? w / 2 : w * 0.79, cy = tall ? (sealTop + sealBot) / 2 : h * 0.44;
+      const r = tall ? Math.max(8, Math.min(w * 0.32, (sealBot - sealTop) / 2 - 4)) : Math.min(w * 0.17, h * 0.36);
       const flash = verifying && firstDone ? 0.5 + 0.5 * Math.sin(ms / 60) : 0;
       ctx.strokeStyle = flash ? fade(ink.em, 0.4 + flash * 0.6) : ink.fg;
       ctx.lineWidth = 1;
@@ -170,8 +180,9 @@ export function CompositorPanel({ dur }: { dur: number }) {
     if (S.last) { S.frames.push(ms - S.last); if (S.frames.length > 48) S.frames.shift(); }
     S.last = ms;
 
-    // Frame times, left.
-    const gw = w * 0.26, gTop = 10, gBot = h - 20;
+    // Wide: frame times on the left, the screen on the right. Tall: the screen on top, frame times under it.
+    const tall = h > w * 1.1 || w < 220;
+    const gw = tall ? w - 16 : w * 0.26, gTop = tall ? h * 0.58 : 10, gBot = tall ? h - 34 : h - 20;
     ctx.strokeStyle = fade(ink.dim, 0.6);
     const line16 = gBot - (16.7 / 40) * (gBot - gTop);
     ctx.setLineDash([2, 3]); ctx.beginPath(); ctx.moveTo(8, line16); ctx.lineTo(8 + gw, line16); ctx.stroke(); ctx.setLineDash([]);
@@ -182,10 +193,11 @@ export function CompositorPanel({ dur }: { dur: number }) {
       ctx.fillRect(8 + i * bw, gBot - bh, Math.max(1, bw - 1), bh);
     });
 
-    // The screen and its windows, right.
-    const fx0 = gw + 24, fw = w - fx0 - 12, fh = h - 30;
+    // The screen and its windows.
+    const fx0 = tall ? 12 : gw + 24, fw = tall ? w - 24 - 9 * 4 : w - fx0 - 12, fh = tall ? gTop - 30 : h - 30;
     const scale = Math.min(fw / S.desk.w, fh / S.desk.h);
-    const sw = S.desk.w * scale, sh = S.desk.h * scale, ox = fx0 + (fw - sw) / 2, oy = 8 + (fh - sh) / 2;
+    // Tall: room above for the exploded layers to rise into.
+    const sw = S.desk.w * scale, sh = S.desk.h * scale, ox = fx0 + (fw - sw) / 2, oy = tall ? 14 + (fh - sh) / 2 + 12 : 8 + (fh - sh) / 2;
     ctx.strokeStyle = fade(ink.dim, 0.9);
     ctx.strokeRect(ox, oy, sw, sh);
     const shown = S.wins.filter((_, i) => p >= 0.1 + (0.55 * i) / S.wins.length);
@@ -205,7 +217,11 @@ export function CompositorPanel({ dur }: { dur: number }) {
     ctx.beginPath(); ctx.moveTo(ox, sy); ctx.lineTo(ox + sw, sy); ctx.stroke();
 
     const avg = S.frames.length ? S.frames.reduce((a, b) => a + b, 0) / S.frames.length : 16.7;
-    footer(ctx, ink, h, `SURF ${shown.length}  ${Math.round(1000 / avg)} Hz  ${avg.toFixed(2)} ms  VSYNC`);
+    if (tall) {
+      ctx.font = FONT; ctx.fillStyle = ink.dim;
+      ctx.fillText(`SURF ${shown.length}  VSYNC`, 8, h - 19);
+      ctx.fillText(`${Math.round(1000 / avg)} Hz  ${avg.toFixed(2)} ms`, 8, h - 5);
+    } else footer(ctx, ink, h, `SURF ${shown.length}  ${Math.round(1000 / avg)} Hz  ${avg.toFixed(2)} ms  VSYNC`);
   }, dur);
   return <Panel title="COMPOSITOR" status="layers · wireframe" area="compositor"><canvas ref={ref} /></Panel>;
 }
@@ -412,7 +428,10 @@ export function SessionPanel({ dur, operator }: { dur: number; operator?: string
   const ref = useCanvasLoop((ctx, w, h, ms, ink) => {
     const S = st.current, p = ms / dur, s = ms / 1000;
     const who = operator ?? (operator === null ? 'no-operator' : '');
-    const size = Math.min(h - 26, w * 0.5), cell = size / 7, gx = 10, gy = 6 + (h - 22 - size) / 2;
+    // Wide: the print on the left, readouts beside it. Tall: the print on top, readouts under it.
+    const tall = h > w * 0.75 || w < 260;
+    const size = tall ? Math.max(28, Math.min(w - 24, h - 26 - 4 * 13 - 10)) : Math.min(h - 26, w * 0.5);
+    const cell = size / 7, gx = tall ? (w - size) / 2 : 10, gy = tall ? 8 : 6 + (h - 22 - size) / 2;
     const flare = (kind: number) => (p >= 1 ? Math.max(0, Math.sin(((s - kind * 1.1) / 8) * Math.PI * 2)) ** 10 : 0);
     let n = 0;
     for (let row = 0; row < 7; row++) for (let col = 0; col < 7; col++) {
@@ -438,8 +457,8 @@ export function SessionPanel({ dur, operator }: { dur: number; operator?: string
     ctx.strokeStyle = fade(ink.dim, 0.7);
     ctx.strokeRect(gx - 3, gy - 3, size + 6, size + 6);
 
-    // Readouts, right.
-    const tx = gx + size + 16;
+    // Readouts.
+    const tx = tall ? 8 : gx + size + 16, ty = tall ? gy + size + 16 : 18;
     ctx.font = SMALL;
     const lines: [string, string][] = [
       [S.sid.slice(0, 4) + ' ' + S.sid.slice(4, 8) + ' ' + S.sid.slice(8), ink.em],
@@ -450,7 +469,7 @@ export function SessionPanel({ dur, operator }: { dur: number; operator?: string
       lines.push([`TTL ${[left / 3600, (left / 60) % 60, left % 60].map((v) => String(Math.floor(v)).padStart(2, '0')).join(':')}`, ink.fg]);
       lines.push([`${n} MARKS`, fade(ink.dim, 1)]);
     }
-    lines.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, tx, 18 + i * 13); });
+    lines.forEach(([t, c], i) => { ctx.fillStyle = c; ctx.fillText(t, tx, ty + i * 13); });
     footer(ctx, ink, h, p < 1 ? `VERIFY ${Math.floor(clamp01(p) * 100)}%` : operator ? 'AUTH OK' : 'NO OPERATOR', p >= 1 && !operator ? AMBER : ink.dim);
   }, dur);
   return <Panel title="SESSION" status="seal · ttl" area="session"><canvas ref={ref} /></Panel>;

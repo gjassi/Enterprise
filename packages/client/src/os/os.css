@@ -149,11 +149,11 @@ button, input { font: inherit; }
 .cos-boot-inner { white-space: pre; grid-column: 1; grid-row: 1; }
 
 /*
- * Screen: checks | bay, then compositor | relay at one height, then telemetry
- * across everything. Sized to the screen so nothing runs off the bottom.
- * Bay: kernel kernel memory / clock clock clock. Every panel has its own place,
- * so nothing shifts as they wake. Shelved panels (signature, peripherals,
- * session; Boot.tsx SHELVED) have no place yet.
+ * Screen: checks | bay, then the low row (signature, session, compositor |
+ * relay) at one height, then telemetry across everything. Sized to the screen
+ * so nothing runs off the bottom. Bay: kernel kernel memory / clock clock clock.
+ * Every panel has its own place, so nothing shifts as they wake. Shelved
+ * panels (peripherals; Boot.tsx SHELVED) have no place yet.
  */
 .cos-boot-bay {
   grid-column: 2; grid-row: 1; align-self: stretch; min-width: 0; min-height: 0; padding-top: 0.4rem;
@@ -162,16 +162,25 @@ button, input { font: inherit; }
 .cos-boot-panel { container-type: inline-size; border: 1px solid var(--boot-dim); display: flex; flex-direction: column; min-width: 0; min-height: 0; animation: boot-panel-in 500ms ease-out both; }
 .cos-boot-panel header { display: flex; justify-content: space-between; gap: 1rem; padding: 0.2rem 0.55rem; border-bottom: 1px solid var(--boot-dim); font-size: 0.72rem; letter-spacing: 0.14em; color: var(--boot-em); }
 .cos-boot-panel header span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Too narrow for both: keep the title, drop the status. */
+@container (max-width: 17rem) { .cos-boot-panel header span.dim { display: none; } }
 /* Every canvas fills what its panel has left. */
 .cos-boot-panel canvas { display: block; width: 100%; flex: 1 1 0; min-height: 0; }
 .area-kernel { grid-column: 1 / span 2; grid-row: 1; }
 .area-memory { grid-column: 3; grid-row: 1; }
 .area-clock { grid-column: 1 / -1; grid-row: 2; }
-/* The low row: compositor under the checks, relay under the bay. */
-.cos-boot-low { grid-row: 2; height: 10rem; min-width: 0; }
-.cos-boot-low.left { grid-column: 1; }
+/*
+ * The low row, under the checks with room between: signature, session and
+ * compositor standing tall in three columns, and the relay network across
+ * under the bay at the same height.
+ */
+.cos-boot-low { grid-row: 2; height: 17rem; min-width: 0; }
+.cos-boot-low.left { grid-column: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: minmax(0, 1fr); gap: 0.9rem; }
 .cos-boot-low.right { grid-column: 2; }
-.cos-boot-low .cos-boot-panel { height: 100%; }
+.cos-boot-low.right .cos-boot-panel { height: 100%; }
+.area-signature { grid-column: 1; grid-row: 1; }
+.area-session { grid-column: 2; grid-row: 1; }
+.area-compositor { grid-column: 3; grid-row: 1; }
 /* The memory panel: the map on top, the log under it. */
 .area-memory canvas { flex: none; height: 8.5rem; }
 /* A narrower bay (laptops): two columns. kernel memory / clock clock */
@@ -183,7 +192,7 @@ button, input { font: inherit; }
 /* Short screens: smaller text so the checks fit above the low row. */
 @media (min-width: 1101px) and (max-height: 860px) {
   .cos-boot { font-size: 0.84rem; padding: 1.4rem 2rem; }
-  .cos-boot-low { height: 8.5rem; }
+  .cos-boot-low { height: 14rem; }
 }
 
 /* Telemetry: a strip across the whole bottom. */

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { clampDay, dayName, todayDay } from '@enterprise/shared';
 import { enterFullscreen } from './fullscreen';
 import { MemoryMapPanel, StellarClockPanel, type RefState } from './BootPanels';
-import { CompositorPanel, KernelPanel, RelayPanel, TelemetryStrip } from './BootInstruments';
+import { CompositorPanel, KernelPanel, RelayPanel, SessionPanel, SignaturePanel, TelemetryStrip } from './BootInstruments';
 
 /** CRT effects: the screen powers on into a line then opens up, and collapses back to a dot on continue. Flip either off here. */
 const CRT_POWER_ON = true;
@@ -44,7 +44,7 @@ const ALL_CHECKS: { label: string; ms: number; panel?: PanelKind }[] = [
  * checks run as plain quick lines. Take one out of this set to bring it back
  * (it also needs a place in the bay's grid, os.css).
  */
-const SHELVED = new Set<PanelKind>(['signature', 'peripherals', 'session']);
+const SHELVED = new Set<PanelKind>(['peripherals']);
 const CHECK_LIST = ALL_CHECKS.map((c) => (c.panel && SHELVED.has(c.panel) ? { label: c.label, ms: 900 } : c));
 const CHECKS = CHECK_LIST.map((c) => check(c.label));
 const CHIPS = 6;
@@ -73,9 +73,9 @@ const T_PULSE_DELAY = 1500;
  * Today's name appears once the stellar reference locks, and dims while it slips.
  * Continuing also asks for full screen again, in case the sign-in or Reboot click didn't get it.
  */
-export function Boot({ ready, onDone }: {
+export function Boot({ ready, operator, onDone }: {
   ready: boolean;
-  /** Signed-in email once the session check knows it; null with no session. Unused while SessionPanel is shelved. */
+  /** Signed-in email once the session check knows it; null with no session. */
   operator?: string | null;
   onDone: () => void;
 }) {
@@ -164,10 +164,14 @@ export function Boot({ ready, onDone }: {
         {panelShown('kernel') && <KernelPanel dur={panelMs('kernel')} />}
         {panelShown('memory') && <MemoryMapPanel dur={panelMs('memory')} />}
         {panelShown('clock') && <StellarClockPanel dur={panelMs('clock')} day={today} onState={setRefState} />}
-        {/* Shelved: SignaturePanel, PeripheralsPanel, SessionPanel (see SHELVED). */}
+        {/* Shelved: PeripheralsPanel (see SHELVED). */}
       </div>
-      {/* The low row: compositor under the checks, relay under the bay, the same height. */}
-      <div className="cos-boot-low left" aria-hidden="true">{panelShown('compositor') && <CompositorPanel dur={panelMs('compositor')} />}</div>
+      {/* The low row: signature, session and compositor in three tall columns, relay under the bay, all the same height. */}
+      <div className="cos-boot-low left" aria-hidden="true">
+        {panelShown('signature') && <SignaturePanel dur={panelMs('signature')} />}
+        {panelShown('session') && <SessionPanel dur={panelMs('session')} operator={operator} />}
+        {panelShown('compositor') && <CompositorPanel dur={panelMs('compositor')} />}
+      </div>
       <div className="cos-boot-low right" aria-hidden="true">{panelShown('relay') && <RelayPanel dur={panelMs('relay')} />}</div>
       {/* Telemetry runs along the bottom, full width, from the first check on. */}
       <div className="cos-boot-strip" aria-hidden="true">{t >= T_CHECK_START && <TelemetryStrip />}</div>
