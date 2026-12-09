@@ -82,7 +82,8 @@ button, input { font: inherit; }
   padding: 0 0.8rem; contain: layout paint;
 }
 .cos-bar-left { display: flex; align-items: center; gap: 0.8rem; min-width: 0; }
-.cos-bar-brand { font-size: 0.8rem; letter-spacing: 0.25em; opacity: 0.55; white-space: nowrap; }
+.cos-bar-brand { font: inherit; font-size: 0.8rem; letter-spacing: 0.25em; opacity: 0.55; white-space: nowrap; background: none; border: 0; color: inherit; padding: 0.3rem 0.2rem; cursor: pointer; border-radius: var(--radius); }
+.cos-bar-brand:hover, .cos-bar-brand:focus-visible, .cos-bar-brand[aria-expanded='true'] { opacity: 1; outline: none; }
 .cos-bar-apps { display: flex; align-items: center; gap: 0.3rem; }
 .cos-bar-sep { width: 1px; height: 1.6rem; background: var(--bar-edge); opacity: 0.4; margin: 0 0.35rem; }
 .cos-bar-item {
@@ -286,3 +287,27 @@ button, input { font: inherit; }
 .theme-swatch span { flex: 1; }
 .cos-tile.locked .cos-tile-preview { filter: grayscale(0.7) brightness(0.6); }
 .cos-tile-lock { display: block; color: var(--panel-dim); font-size: 0.75rem; margin-top: 0.1rem; }
+
+/* ---------- Shut down ---------- */
+/* The whole screen collapses like a CRT switching off (same curve as the boot's power-off). */
+#root.cos-halting { position: fixed; inset: 0; --boot-em: #33ff66; transform-origin: 50% 50%; animation: crt-off 650ms cubic-bezier(0.6, 0, 0.8, 0.4) both; pointer-events: none; }
+html:has(#root.cos-halting), html:has(.cos-off) { background: #000; }
+@media (prefers-reduced-motion: reduce) { #root.cos-halting { animation: none; opacity: 0; transition: opacity 300ms; } }
+.cos-off {
+  position: fixed; inset: 0; background: #000; color: var(--boot-fg, #c8ffd4); font: 1rem/1.6 var(--font-mono);
+  display: grid; place-items: center; animation: off-in 900ms ease-out both;
+}
+.cos-off-inner { width: min(36rem, 90vw); }
+.cos-off-title { letter-spacing: 0.5em; color: var(--boot-em, #33ff66); margin: 0 0 0.4rem; }
+.cos-off .dim { opacity: 0.55; }
+.cos-off p { margin: 0.2rem 0; }
+.cos-off-dev { margin-top: 1.2rem; }
+.cos-off-dev ul { margin: 0.3rem 0 0.6rem; padding-left: 1.2rem; }
+.cos-off code { color: var(--boot-em, #33ff66); }
+.cos-off-error { color: #ffa630; margin-top: 0.8rem !important; }
+.cos-off-btn {
+  margin-top: 1.6rem; background: none; border: 1px solid var(--boot-em, #33ff66); color: var(--boot-em, #33ff66);
+  font: inherit; letter-spacing: 0.3em; padding: 0.5rem 1.2rem; cursor: pointer;
+}
+.cos-off-btn:hover, .cos-off-btn:focus-visible { background: var(--boot-em, #33ff66); color: #000; outline: none; }
+@keyframes off-in { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }

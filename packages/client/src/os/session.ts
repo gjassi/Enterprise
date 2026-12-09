@@ -7,6 +7,8 @@ export interface Session {
   logout: () => Promise<void>;
   /** Save, then replay the boot sequence and re-enter the desktop. */
   reboot: () => Promise<void>;
+  /** Save, power the screen off and try to close the window. With dev tools, also stops what's ticked in Settings › System. */
+  shutdown: () => Promise<void>;
 }
 export const SessionContext = createContext<Session | null>(null);
 export function useSession(): Session {

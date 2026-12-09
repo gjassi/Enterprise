@@ -5,9 +5,10 @@ import { APPS } from './apps';
 import { AppSearch } from './AppSearch';
 import { useDocumentVisible } from './fullscreen';
 import {
-  closeApp, countRender, gameClock, isAvailable, openApp, openMenu, os, pinApp, setPinned, toggleFromBar, topVisible, unpinApp, useAvailable, useStore,
+  closeApp, countRender, gameClock, isAvailable, openApp, openMenu, os, pinApp, setPinned, toggleFromBar, topVisible, ui, unpinApp, useAvailable, useStore,
 } from './store';
 import { gameClock as formatClock } from '../enterprise/ui';
+import { useSession } from './session';
 
 export const Bar = memo(function Bar() {
   countRender('bar');
@@ -99,7 +100,7 @@ export const Bar = memo(function Bar() {
   return (
     <div className="cos-bar" onContextMenu={(e) => e.preventDefault()}>
       <div className="cos-bar-left">
-        <span className="cos-bar-brand">COS-9</span>
+        <PowerButton />
         <AppSearch />
       </div>
       <div className="cos-bar-apps" ref={listRef}>
@@ -125,4 +126,28 @@ function GameClockView() {
   }, [clock.active, visible]);
   if (!clock.active) return null;
   return <span className="cos-clock" title="Game time since your company was founded">{formatClock(now + clock.offset, clock.foundedAt, clock.timeScale)}</span>;
+}
+
+/** The COS-9 label doubles as the power menu. */
+function PowerButton() {
+  const session = useSession();
+  const [open, setOpen] = useState(false);
+  const menuOpen = useStore(ui, (u) => !!u.menu);
+  useEffect(() => { if (!menuOpen) setOpen(false); }, [menuOpen]);
+  return (
+    <button
+      className="cos-bar-brand" aria-haspopup="menu" aria-expanded={open} title="Power"
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setOpen(true);
+        openMenu(r.left, r.top - 8, [
+          { label: 'Reboot', action: () => void session.reboot() },
+          { label: 'Log out', action: () => void session.logout() },
+          { label: 'Shut down', action: () => void session.shutdown(), separatorBefore: true },
+        ]);
+      }}
+    >
+      COS-9
+    </button>
+  );
 }

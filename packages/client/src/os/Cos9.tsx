@@ -7,7 +7,10 @@ import { SessionContext, type Session } from './session';
 import {
   cachedLook, features, fitRect, flushOsState, gameClock, os, osConfig, reconcileDesktop, setGameClock, startPersistence, stopPersistence, useStore,
 } from './store';
-import { enterFullscreen, useDocumentVisible } from './fullscreen';
+import { enterFullscreen, exitFullscreen, useDocumentVisible } from './fullscreen';
+import { PoweredOff, type PowerOff } from './PoweredOff';
+import { loadShutdownPrefs } from './power';
+import type { DevShutdownResult } from '@enterprise/shared';
 import './apps';
 import { wallet } from '../wallet/store';
 import { cancelAll as cancelDownloads } from '../cosmostore/installer';
@@ -81,11 +84,13 @@ function applyFeatures(who: Me) {
 os.set({ ...os.get(), ...cachedLook() });
 
 /** loading: a page load checking the session (no boot; that's for signing in and Reboot). */
-type Phase = 'loading' | 'boot' | 'locked' | 'desktop';
+type Phase = 'loading' | 'boot' | 'locked' | 'desktop' | 'off';
 
 export function Cos9() {
   const [phase, setPhase] = useState<Phase>('loading');
   const [me, setMe] = useState<Me | null | undefined>(undefined);
+  /** After Shut down: what it stopped. */
+  const [off, setOff] = useState<PowerOff | null>(null);
 
   // Theme and UI scale are applied at the root so every app inherits them.
   const theme = useStore(os, (s) => s.theme);
@@ -157,7 +162,45 @@ export function Cos9() {
     checkSession();
   }, [checkSession]);
 
-  const session: Session | null = useMemo(() => (me ? { email: me.user.email, devTools: me.devTools, logout, reboot } : null), [me, logout, reboot]);
+  const shutdown = useCallback(async () => {
+    const dev = me?.devTools ? loadShutdownPrefs() : null;
+    cancelDownloads();
+    await flushNotes();
+    await flushOsState();
+    stopPersistence();
+    // The whole screen collapses like a CRT switching off (class on the React root, so nothing remounts).
+    const root = document.getElementById('root');
+    root?.classList.add('cos-halting');
+    const result: PowerOff = { steps: [], serversStopping: false, containers: false, docker: false, error: '' };
+    if (dev && (dev.servers || dev.containers || dev.docker)) {
+      try {
+        const r = await fetch('/api/dev/shutdown', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(dev) });
+        const j = await r.json();
+        if (r.ok) Object.assign(result, j as DevShutdownResult, { containers: dev.containers, docker: dev.docker });
+        else result.error = `Could not stop the dev processes: ${j.error ?? r.status}`;
+      } catch {
+        result.error = 'Could not reach the server to stop the dev processes.';
+      }
+    }
+    await new Promise((r) => setTimeout(r, 700)); // the CRT collapse
+    exitFullscreen().catch(() => {});
+    setOff(result);
+    root?.classList.remove('cos-halting');
+    setPhase('off');
+  }, [me]);
+
+  /** From the powered-off screen: boot as on Reboot. */
+  const powerOn = useCallback(() => {
+    fullscreenForBoot();
+    setOff(null);
+    setMe(undefined);
+    setPhase('boot');
+    void loadConfig().finally(checkSession);
+  }, [checkSession]);
+
+  const session: Session | null = useMemo(() => (me ? { email: me.user.email, devTools: me.devTools, logout, reboot, shutdown } : null), [me, logout, reboot, shutdown]);
+
+  if (phase === 'off' && off) return <PoweredOff off={off} onPowerOn={powerOn} />;
 
   if (phase === 'loading') return <div style={{ position: 'fixed', inset: 0, background: '#000' }} onContextMenu={(e) => e.preventDefault()} />;
   if (phase === 'boot') return <Boot config={osConfig.get().boot} ready={me !== undefined} operator={me === undefined ? undefined : me?.user.email ?? null} onDone={onBootDone} />;

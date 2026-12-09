@@ -19,6 +19,7 @@ import { registerHaltingRoutes } from './halting/routes.js';
 import { browserEnabled } from './browser/host.js';
 import { devToolsEnabled } from './game/dev.js';
 import { registerBrowserRoutes } from './browser/routes.js';
+import { registerDevShutdownRoutes } from './dev/shutdown.js';
 
 /** How the server decides each switch in APP_CATALOG. Read on every /api/me. */
 const FLAGS: Record<FeatureFlag, () => boolean> = {
@@ -44,6 +45,7 @@ const MODULES: ServerModule[] = [
   { register: registerBlackjackRoutes },
   { register: registerHaltingRoutes },
   { register: registerBrowserRoutes, flag: 'browser' },
+  { register: registerDevShutdownRoutes, flag: 'devTools' },
 ];
 
 export async function registerModules(app: FastifyInstance, requireUser: RequireUser) {

@@ -19,3 +19,4 @@ export * from './halting.js';
 export * from './calc.js';
 export * from './config.js';
 export * from './automaton.js';
+export * from './power.js';
