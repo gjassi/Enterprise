@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { APP_IDS, DEFAULT_OS_STATE, sanitizeOsState, type OsState } from '@enterprise/shared';
+import { APP_IDS, DEFAULT_OS_STATE, FEATURE_FLAGS, sanitizeOsState, type Features, type OsState } from '@enterprise/shared';
 import { Login } from '../enterprise/Login';
 import { Boot } from './Boot';
 import { Desktop, Wallpaper } from './Desktop';
@@ -20,7 +20,7 @@ export interface Me {
   timeScale: number;
   serverNow: number;
   devTools: boolean;
-  features?: { browser: boolean };
+  features?: Partial<Features>;
 }
 
 async function fetchMe(): Promise<Me | null> {
@@ -51,17 +51,18 @@ function fitWindows(s: OsState): OsState {
  * pin and open window; returning ones take the next free cell.
  */
 function applyFeatures(who: Me) {
-  features.set({ browser: !!who.features?.browser });
+  features.set(Object.fromEntries(FEATURE_FLAGS.map((f) => [f, !!who.features?.[f]])) as Features);
   reconcileDesktop();
 }
 
 // Before anyone signs in, use the last look this browser saw.
 os.set({ ...os.get(), ...cachedLook() });
 
-type Phase = 'boot' | 'locked' | 'desktop';
+/** loading: a page load checking the session (no boot; that's for signing in and Reboot). */
+type Phase = 'loading' | 'boot' | 'locked' | 'desktop';
 
 export function Cos9() {
-  const [phase, setPhase] = useState<Phase>('boot');
+  const [phase, setPhase] = useState<Phase>('loading');
   const [me, setMe] = useState<Me | null | undefined>(undefined);
 
   // Theme and UI scale are applied at the root so every app inherits them.
@@ -72,23 +73,33 @@ export function Cos9() {
     document.documentElement.style.fontSize = `${13 * uiScale}px`;
   }, [theme, uiScale]);
 
-  const enterDesktop = useCallback(async () => {
+  /** Load the user's desktop; false if not signed in. */
+  const enterDesktop = useCallback(async (): Promise<boolean> => {
     const [who, state] = await Promise.all([fetchMe(), fetchOsState()]);
-    if (!who) return setMe(null);
+    if (!who) { setMe(null); return false; }
     // Persist from what the server has, then apply the flag cleanup as a change so it's saved right away.
     startPersistence(fitWindows(state));
     applyFeatures(who);
     setGameClock(who);
     setMe(who);
+    return true;
   }, []);
 
-  // Session check runs during the boot animation.
+  // After sign-in or Reboot, the session check runs during the boot animation.
   const checkSession = useCallback(() => {
     fetchMe()
-      .then((who) => (who ? enterDesktop() : setMe(null)))
+      .then((who) => { if (who) void enterDesktop(); else setMe(null); })
       .catch(() => setMe(null));
   }, [enterDesktop]);
-  useEffect(checkSession, [checkSession]);
+
+  // A page load skips the boot: straight to the desktop if signed in, else the sign-in.
+  useEffect(() => {
+    let live = true;
+    enterDesktop()
+      .then((ok) => { if (live) setPhase(ok ? 'desktop' : 'locked'); })
+      .catch(() => { if (live) { setMe(null); setPhase('locked'); } });
+    return () => { live = false; };
+  }, [enterDesktop]);
 
   const onBootDone = useCallback(() => setPhase(me ? 'desktop' : 'locked'), [me]);
 
@@ -121,6 +132,7 @@ export function Cos9() {
 
   const session: Session | null = useMemo(() => (me ? { email: me.user.email, devTools: me.devTools, logout, reboot } : null), [me, logout, reboot]);
 
+  if (phase === 'loading') return <div style={{ position: 'fixed', inset: 0, background: '#000' }} onContextMenu={(e) => e.preventDefault()} />;
   if (phase === 'boot') return <Boot ready={me !== undefined} operator={me === undefined ? undefined : me?.user.email ?? null} onDone={onBootDone} />;
 
   if (phase === 'locked' || !session) {
@@ -179,7 +191,7 @@ function SessionWatch({ onExpired }: { onExpired: () => void }) {
       if (!who) return onExpired();
       setGameClock(who);
       // A flag flipped while signed in (API restarted with a different .env): adjust the desktop now.
-      if (!!who.features?.browser !== features.get().browser) applyFeatures(who);
+      if (FEATURE_FLAGS.some((f) => !!who.features?.[f] !== features.get()[f])) applyFeatures(who);
     }).catch(() => {});
     tick();
     const t = setInterval(tick, 60_000);

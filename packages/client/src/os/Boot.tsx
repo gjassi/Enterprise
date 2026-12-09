@@ -71,7 +71,7 @@ const T_PULSE_DELAY = 1500;
  * can't be skipped; once the prompt prints, Enter continues.
  * `ready` is false until the session check finishes; continuing waits for it.
  * Today's name appears once the stellar reference locks, and dims while it slips.
- * Continuing also puts the browser into full screen, for the first boot after a page load (a reboot already did, from its click).
+ * Continuing also asks for full screen again, in case the sign-in or Reboot click didn't get it.
  */
 export function Boot({ ready, onDone }: {
   ready: boolean;
