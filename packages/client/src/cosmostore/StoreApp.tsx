@@ -36,6 +36,11 @@ const LISTING: Record<StoreAppId, { publisher: string; summary: string; uninstal
     summary: 'Bounties for reasoning about tiny programs: say what they file, how long they run, whether they stop at all, or write the shortest one that works. Comes with a TALLY-6 sandbox. Pays in CosmoCoin.',
     uninstallNote: 'Bounties already paid stay in your CosmoBank statement; drafts stay on this browser.',
   },
+  calculator: {
+    publisher: 'Paperweight Software',
+    summary: 'A calculator with a paper tape. Type straight from the keyboard: brackets, powers, percent and the previous answer.',
+    uninstallNote: 'The tape is kept on this browser and comes back if you reinstall.',
+  },
   comet: {
     publisher: 'Halfbit Arcade',
     summary: 'Steer a comet through the dark, sweep up stardust and grow your tail. Don’t cross it.',

@@ -13,6 +13,7 @@ Plans and records for Enterprise and COS-9. The top-level [README](../README.md)
 
 **Features**
 - [Halting Bureau](features/halting-bureau.md): bounties for reasoning about TALLY-6 programs, plus code golf. `Built`
+- [Calculator](features/calculator.md): keyboard-first calculator with a paper tape. `Built`
 
 **Tools**
 - [Automaton sandbox](tools/automaton-sandbox.md): write cellular-automaton rules, run them, and model census payouts. `Planned`

@@ -17,6 +17,7 @@ const SIZE_KB: Record<StoreAppId, number> = {
   static: 1_700,
   nebula: 6_900,
   halting: 2_900,
+  calculator: 800,
 };
 
 const LINE_KBPS = 950; // nominal download speed

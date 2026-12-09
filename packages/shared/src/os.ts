@@ -3,11 +3,11 @@
  * with sanitizeOsState so a bad or stale payload can never break the desktop.
  */
 
-export const APP_IDS = ['enterprise', 'settings', 'store', 'drydock', 'browser', 'wallet', 'comet', 'notes', 'customs', 'static', 'nebula', 'calendar', 'halting'] as const;
+export const APP_IDS = ['enterprise', 'settings', 'store', 'drydock', 'browser', 'wallet', 'comet', 'notes', 'customs', 'static', 'nebula', 'calendar', 'halting', 'calculator'] as const;
 export type AppId = (typeof APP_IDS)[number];
 
 /** Apps that come from CosmoStore: absent until installed, and removable there. Everything else is built in. */
-export const STORE_APPS = ['wallet', 'customs', 'notes', 'comet', 'static', 'nebula', 'halting'] as const satisfies readonly AppId[];
+export const STORE_APPS = ['wallet', 'customs', 'notes', 'comet', 'static', 'nebula', 'halting', 'calculator'] as const satisfies readonly AppId[];
 export type StoreAppId = (typeof STORE_APPS)[number];
 export const isStoreApp = (id: AppId): id is StoreAppId => (STORE_APPS as readonly string[]).includes(id);
 

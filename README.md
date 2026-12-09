@@ -179,7 +179,7 @@ A built-in app that looks like a simple calendar and isn't. Days are numbered fr
 
 ## CosmoStore and store apps
 
-Built-in apps (Enterprise Terminal, Settings, CosmoStore, Calendar, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static, Lucky Nebula and Halting Bureau) are absent until installed from CosmoStore, which is also the only place to uninstall them.
+Built-in apps (Enterprise Terminal, Settings, CosmoStore, Calendar, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static, Lucky Nebula, Halting Bureau and Calculator) are absent until installed from CosmoStore, which is also the only place to uninstall them.
 
 - **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`SIZE_KB` in `packages/client/src/cosmostore/installer.ts`, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
 - **State.** `installed` is part of the saved desktop state. When it changes the desktop is refitted with the same rule as feature flags: a removed app gives up its icon, pin and window (its size is kept); a new one takes the first empty cell.
@@ -245,6 +245,10 @@ A store app: the Department of Decidable Affairs pays CosmoCoin bounties for rea
 - **Trace** cases ask what a program files for an input far too big to run; run small inputs and find the pattern. **Halt** cases ask about running time or whether it stops (the Collatz one pays only for admitting nobody knows). **Golf** cases ask for the shortest program meeting a spec; each length tier pays once.
 - The machine is `packages/shared/src/tally.ts`, the cases `packages/shared/src/halting.ts`. Answers live only on the server (`packages/server/src/halting/answers.ts`). `POST /api/halting/file { id, answer | source }` checks a filing; golf programs are run on the shown tests plus hidden random ones. Bounties post through the ledger (kind `bounty`) with refs `halt:<case>` / `golf:<case>:<tier>`, so each pays once, and `GET /api/halting` reads the paid ones back from those refs. A wrong answer closes the case for 20 s. Filing needs a CosmoBank account.
 - Design, balance and how to add cases: [docs/features/halting-bureau.md](docs/features/halting-bureau.md). All design docs: [docs/](docs/README.md).
+
+## Calculator
+
+A store app: a calculator with a paper tape that you can drive entirely from the keyboard (digits and operators, Enter to evaluate, Esc to clear, Backspace, `x` for ×, `A` for Ans, `N` for ±, ↑/↓ to recall, copy and paste). It handles brackets, powers, percent and implicit multiplication, and shows a live preview while you type. Evaluation and every input rule are pure functions in `packages/shared/src/calc.ts` (`calcReduce`); the tape is kept on the browser. Details: [docs/features/calculator.md](docs/features/calculator.md).
 
 ## CosmoBank (personal CosmoCoin account)
 
