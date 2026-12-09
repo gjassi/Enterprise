@@ -4,7 +4,7 @@
  */
 
 /** Server switches (sent in /api/me as `features`). An app behind one is hidden until it's on. */
-export const FEATURE_FLAGS = ['browser'] as const;
+export const FEATURE_FLAGS = ['browser', 'devTools'] as const;
 export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
 export type Features = Record<FeatureFlag, boolean>;
 
@@ -36,6 +36,7 @@ export const APP_CATALOG = {
   calendar: { source: 'builtin' },
   halting: { source: 'store' },
   calculator: { source: 'store' },
+  automaton: { source: 'builtin', flag: 'devTools' },
 } as const satisfies Record<string, CatalogEntry>;
 
 type Catalog = typeof APP_CATALOG;

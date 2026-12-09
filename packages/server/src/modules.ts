@@ -17,11 +17,13 @@ import { registerNebulaRoutes } from './nebula/routes.js';
 import { registerBlackjackRoutes } from './nebula/blackjack.js';
 import { registerHaltingRoutes } from './halting/routes.js';
 import { browserEnabled } from './browser/host.js';
+import { devToolsEnabled } from './game/dev.js';
 import { registerBrowserRoutes } from './browser/routes.js';
 
 /** How the server decides each switch in APP_CATALOG. Read on every /api/me. */
 const FLAGS: Record<FeatureFlag, () => boolean> = {
   browser: browserEnabled,
+  devTools: devToolsEnabled,
 };
 
 export const features = (): Features =>

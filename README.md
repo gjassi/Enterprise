@@ -256,6 +256,10 @@ A store app: the Department of Decidable Affairs pays CosmoCoin bounties for rea
 
 A store app: a calculator with a paper tape that you can drive entirely from the keyboard (digits and operators, Enter to evaluate, Esc to clear, Backspace, `x` for ×, `A` for Ans, `N` for ±, ↑/↓ to recall, copy and paste). It handles brackets, powers, percent and implicit multiplication, and shows a live preview while you type. Evaluation and every input rule are pure functions in `packages/shared/src/calc.ts` (`calcReduce`); the tape is kept on the browser. Details: [docs/features/calculator.md](docs/features/calculator.md).
 
+## Automaton sandbox (dev tool)
+
+A built-in app shown only with `DEV_TOOLS=true` (the `devTools` feature flag; `APP_AUTOMATON=off` hides it too). It's a workbench for the planned census plots: write a Life-like rule (`B3/S23`, with a toggle table) or a coded one (a JavaScript expression, dev only), paint or load a start pattern (a library, seeded soups, RLE import and export), and step, play or run it on a torus or bounded grid. The census panel finds the start pattern's cycle (transient and period) and works out what a census every N ticks would pay: live cells per census, CC per hour net of rent, resonance across offsets, and a sweep of intervals 1–32. The maths is `packages/shared/src/automaton.ts`. Design and details: [docs/tools/automaton-sandbox.md](docs/tools/automaton-sandbox.md).
+
 ## CosmoBank (personal CosmoCoin account)
 
 A COS-9 app holding the user's personal **CosmoCoin (CC)** account, separate from company credits: neither can be moved into the other, and it survives bankruptcy and dissolving. Install it from CosmoStore, open it, click **Open account**, and the opening deposit (CC 100.00) is credited. The window shows the account number, balance and a statement (newest first, 50 at a time), refreshing every 15 s while it's in front.

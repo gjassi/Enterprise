@@ -21,6 +21,7 @@ import { nebulaApp } from '../nebula/manifest';
 import { calendarApp } from '../calendar/manifest';
 import { haltingApp } from '../halting/manifest';
 import { calculatorApp } from '../calculator/manifest';
+import { automatonApp } from '../automaton/manifest';
 
 export type { AppDef, AppProps } from './appDef';
 
@@ -39,6 +40,7 @@ export const APPS: { [Id in AppId]: AppDef<Id> } = {
   calendar: calendarApp,
   halting: haltingApp,
   calculator: calculatorApp,
+  automaton: automatonApp,
 };
 
 for (const app of Object.values(APPS)) registerSizing(app.id, app);

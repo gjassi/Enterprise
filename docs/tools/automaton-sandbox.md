@@ -1,6 +1,6 @@
 # Automaton sandbox
 
-**Status:** Planned. A development tool, behind `DEV_TOOLS=true`.
+**Status:** Built. Built-in app `automaton`, behind the `devTools` flag (`DEV_TOOLS=true`, never in production).
 
 A workbench for designing the **census plot** feature: you rent a small grid that evolves under a Life-like rule, and a census every N ticks pays per live cell. The sandbox lets you write rules, paint patterns, run them, and see what a census interval pays, so the feature's rules and economy can be tuned before anything touches CosmoCoin.
 
@@ -8,54 +8,65 @@ It's a tool first. If it turns out fun, the same core becomes the player feature
 
 ## What it does
 
-**Rules**
-- **Life-like notation:** `B3/S23`, `B36/S23` and so on (birth and survival neighbour counts, Moore neighbourhood).
-- **Rule table editor:** a 2 × 9 grid of toggles (dead/alive × 0–8 neighbours), kept in sync with the notation.
-- **Coded rules (dev only):** a small expression like `alive ? n == 2 || n == 3 : n == 3`. It's evaluated with `n` (live neighbours), `alive`, `x`, `y`, `t` and `nw…se` (each neighbour). Compiled with `new Function` because this is a local dev tool. It must never ship to players or reach the server.
-- **Topology:** torus or bounded edges.
+**Rules** (left column)
+- **Life-like:** notation such as `B3/S23` or `B36/S23` (birth and survival neighbour counts, Moore neighbourhood), kept in sync with a 2 × 9 toggle table.
+- **Coded:** a JavaScript expression that returns true for a live cell next generation. In scope: `alive`, `n` (live neighbours), `x`, `y`, `t` (generation) and each neighbour as 0/1: `nw nn ne ee se ss sw ww`.
+  - Compiled with `new Function` in the browser (`client/src/automaton/codedRule.ts`) and tried on two sample cells, so typos show at once.
+  - A rule that throws mid-run pauses with the generation it failed at.
+  - Never sent to the server or offered to players.
+  - If the expression reads `t`, a warning says the census analysis may be wrong, because a repeated grid no longer means a repeating future.
+- **Edges:** torus or bounded.
 
-**Patterns**
-- Paint and erase on a canvas grid. Seeded random "soup" at a given density, using `Rng`/`hashSeed` from `shared/rng.ts`, so a soup can be shared by its seed.
-- Import and export as RLE (run-length encoding, the standard pattern text format), plus a small built-in library to start from.
+**Plot and patterns**
+- Width and height from 4 to 256. Resizing keeps the pattern centred.
+- **Clear**, a library of 11 patterns (still lifes, oscillators up to period 15, glider, spaceship, R-pentomino, Gosper gun) placed in the centre, and a seeded **soup** (density, seed, Next seed).
+- **RLE** (run-length encoding, the standard pattern text format):
+  - **Export** writes the start pattern, trimmed to its live cells, with the rule.
+  - **Import** places a pasted pattern in the centre (growing the plot if needed) and takes its rule when the text gives one.
 
-**Simulation**
-- Step, Play (speed: 1× / 20× / max), Run N, Reset. These are the same controls as the TALLY-6 sandbox.
-- **Period detection:** hash every generation's grid. When a hash repeats, report the transient length and period (still life = period 1, blinker = 2, and so on).
-- A population-over-time trace across the bottom.
+**Simulation** (centre)
+- Step, Play (1× / 10× / MAX), Run N generations, Rewind, and zoom (3–16 px cells).
+- Drag on the canvas to paint; starting on a live cell erases. Fast drags fill the line between pointer events.
+- **Generation 0 is the start pattern.** Painting always edits the start and rewinds to it, so the census panel always describes what you see at generation 0.
 
-**Census (the economics)**
-- Settings: **census interval** N ticks, **census offset**, **pay per live cell**, **rent per tick**, **ticks per real hour**, and plot size.
-- Readouts: each census's count, then yield per census, yield per hour, net after rent, and **resonance**. Resonance is the census yield of the detected cycle at every offset, which shows whether this pattern peaks on census ticks.
-- A sweep table: for intervals 1..32, the average yield of the current pattern once it settles. This is the main tuning view. Look for intervals where oscillators clearly beat still lifes, without one pattern dominating.
+**Census** (right column)
+- Settings: **interval**, **offset**, **pay per live cell**, **rent per tick**, **ticks per hour**.
+- Readouts: transient length, period, live cells per settled census, censuses per hour, gross, rent and **net CC per hour**.
+- **Trace:** population from generation 0, with the transient shaded and census ticks marked.
+- **Resonance:** live cells per census at each offset within the cycle. Click a bar to use that offset.
+- **Sweep:** settled live cells per census and per tick for intervals 1–32, with the best interval named. Click a row to use that interval. This is the main tuning view: look for intervals where oscillators clearly beat still lifes, without one pattern dominating.
+- **Analysis cost:** it runs on the start pattern 350 ms after any change. It is capped at 4,000 generations and at 25 million cell-generations (`CYCLE_BUDGET`), so a 96 × 96 plot tries about 2,700 generations in roughly 0.4 s. "No repeat within N generations" means it is still evolving.
+
+Everything (rule, plot, start pattern, census settings, zoom, soup settings) is saved in `localStorage` under `automaton:draft`.
 
 ## Implementation
 
 | File | Role |
 |---|---|
-| `packages/shared/src/automaton.ts` | Core, pure: `parseRule('B3/S23')`, `ruleToString`, `stepGrid(grid, rule, topology)` on a `Uint8Array`, `gridHash`, `findCycle(grid, rule, maxGen)` → `{ transient, period }`, `censusYield(cycle, interval, offset, payPerCell)`, RLE `encodeRle`/`decodeRle`. The server will reuse this file for real census settlement later. |
-| `packages/shared/src/automaton.test.ts` | Known patterns: block (period 1), blinker (2), pulsar (3), glider on a torus (returns after 4 × width), RLE round trip, census arithmetic. |
-| `packages/client/src/automaton/AutomatonApp.tsx` | Layout: rule panel, canvas, census panel. |
-| `packages/client/src/automaton/Grid.tsx` | Canvas rendering (one `ImageData` per frame), painting, zoom. Use `requestAnimationFrame` only while `active`, as the Calendar sky does. |
-| `packages/client/src/automaton/RulePanel.tsx` | Notation box, toggle table, coded-rule box (dev). |
-| `packages/client/src/automaton/CensusPanel.tsx` | Settings, readouts, sweep table, population trace. |
-| `packages/client/src/automaton/automaton.css` | Terminal look (see [Look and feel](../context/look-and-feel.md)). |
+| `packages/shared/src/automaton.ts` | The core, pure. **Rules:** `parseRule`, `ruleToString`. **Stepping:** `stepGrid`, with a lookup-table fast path for Life-like rules and a general path for cell functions. **Cycles:** `gridHash` (two FNV-1a hashes), `findCycle` returning `{ transient, period, pops }`, `cycleLimit`. **Census:** `populationAt`, `censusSteady`, `censusReport`, `censusResonance`, `censusSweep`. **Patterns:** `soup`, `encodeRle`/`decodeRle`, `stamp`, `resizeGrid`, `AUTOMATON_PATTERNS`. The server will reuse this file for real census settlement. |
+| `packages/shared/src/automaton.test.ts` | Known periods (block 1, blinker 2, pulsar 3, pentadecathlon 15), a glider on a torus returning after 4 × side generations, the fast path matching the general stepper, RLE round trips, census arithmetic, seeded soups. |
+| `packages/client/src/automaton/manifest.tsx` | `defineApp`, built-in. |
+| `packages/client/src/automaton/AutomatonApp.tsx` | Layout, rule panel, plot and pattern tools, simulation loop, analysis, draft. |
+| `packages/client/src/automaton/GridCanvas.tsx` | Canvas rendering in the theme's terminal colours (grid lines from 6 px up), and painting. |
+| `packages/client/src/automaton/CensusPanel.tsx` | Settings, readouts, trace, resonance and sweep. |
+| `packages/client/src/automaton/codedRule.ts` | Compiling coded rules (dev only). |
+| `packages/client/src/automaton/automaton.css` | Terminal look (see [Look and feel](../context/look-and-feel.md)). In narrow windows, census moves under the plot (container query). |
 
-**Reused**
-- Controls and readout patterns from `client/src/halting/Sandbox.tsx` (Step/Play/Run/Reset, speed segment, status lamp). Pull them into a shared `client/src/os/sim-controls.tsx` when the second sandbox lands, not before.
-- `hashSeed` / `Rng` from `shared/rng.ts` for soups.
-- Drafts in `localStorage` as the Halting Bureau does it (`automaton:draft`).
+**Wiring**
+- A catalog line (`automaton: { source: 'builtin', flag: 'devTools' }`).
+- The `devTools` feature flag: `FEATURE_FLAGS` in shared, decided by `devToolsEnabled` in `server/src/modules.ts`.
+- `APP_AUTOMATON` in `.env.example`.
+- No server routes.
 
-**App wiring**
-- A built-in app `automaton` (not a store app), shown only with dev tools on: add `devTools` to `Features` in `client/src/os/store.ts` (it already comes from `/api/me`) and extend `appAvailable`. See [Adding a COS-9 app](../context/cos9-apps.md).
-- No server or ledger changes for the tool.
+**Not shared with the Halting Bureau sandbox.** Both have Step/Play/Run controls in the same terminal style, but the state they drive differs (a program counter versus a grid with a start pattern). A shared `SimControls` component would save about 20 lines at the cost of coupling the two, so they stay separate until a third sandbox appears.
 
 ## Path to the player feature (later)
-1. Fix rule, plot size and interval from what the sweep shows.
-2. Add a server module (`server/src/census/`) that stores each user's plot, steps it lazily on read (from the last stepped tick to now, capped), and settles each census through the ledger with ref `census:<plotId>:<tick>`.
+1. Fix the rule, plot size and interval from what the sweep shows.
+2. Add a server module (`server/src/census/`) that stores each user's plot, steps it lazily on read (from the last stepped tick to now, capped, or jumping ahead by the detected cycle), and settles each census through the ledger with ref `census:<plotId>:<tick>`.
 3. Charge rent as a negative posting per census (or per day), so an empty plot loses money.
 4. Use a non-standard rule, so the known Game of Life pattern catalogues don't apply.
 
 ## Open questions
 - Should a coded rule ever be allowed for players? Only as a restricted expression language parsed in `shared`, never `new Function`.
 - Should the census count cells, or weight them by age (older cells pay more)? Age weighting rewards stability over flashy oscillators.
-- Plot size versus server cost of lazy stepping: 64 × 64 for 10⁴ ticks is about 4 × 10⁷ cell updates per catch-up. Cap the catch-up, or jump ahead by the detected cycle.
+- Should analysis move to a Web Worker? Not needed at today's budget. It would be if plots grow past about 128 × 128 or the cap rises.

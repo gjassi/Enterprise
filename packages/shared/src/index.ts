@@ -18,3 +18,4 @@ export * from './tally.js';
 export * from './halting.js';
 export * from './calc.js';
 export * from './config.js';
+export * from './automaton.js';

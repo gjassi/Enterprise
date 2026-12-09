@@ -16,7 +16,7 @@ Plans and records for Enterprise and COS-9. The top-level [README](../README.md)
 - [Calculator](features/calculator.md): keyboard-first calculator with a paper tape. `Built`
 
 **Tools**
-- [Automaton sandbox](tools/automaton-sandbox.md): write cellular-automaton rules, run them, and model census payouts. `Planned`
+- [Automaton sandbox](tools/automaton-sandbox.md): write cellular-automaton rules, run them, and model census payouts. Dev tools only. `Built`
 
 **Context**
 - [Adding a COS-9 app](context/cos9-apps.md): every file a new app touches
