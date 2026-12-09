@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { band, type GameState } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { api, Unauthorized } from '../enterprise/api';
 import { ShipPanel } from '../ships/ShipPanel';
 

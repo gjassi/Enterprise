@@ -5,7 +5,7 @@ import {
   CAL_EVENTS, CAL_FIRST, CAL_LAST, CAL_STAR_NAMES, CAL_WHEELS, clampDay, dayName, dayToStars, eventsOn, starsToDay, todayDay,
   type CalWheel,
 } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { N_STARS, SKY_H, SKY_W, arcs, decoys, farArcs, farNotes, farStars, farStrings, notes, starNode, strings, tethers } from './sky';
 import { SkyMotion } from './motion';
 import './calendar.css';

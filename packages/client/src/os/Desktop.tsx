@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, type PointerEvent as RPointerEvent } from 'react';
+import { Suspense, memo, useCallback, useEffect, useMemo, useRef, type PointerEvent as RPointerEvent } from 'react';
 import { APP_IDS, type AppId, type IconPos } from '@enterprise/shared';
 import { APPS } from './apps';
 import { NotesLayer } from '../notes/NotesLayer';
@@ -140,7 +140,10 @@ const AppBody = memo(function AppBody({ id, active, focused }: { id: AppId; acti
   const close = useCallback(() => closeApp(id), [id]);
   return (
     <ErrorBoundary name={APPS[id].title}>
-      <App active={active} focused={focused} close={close} />
+      {/* The app's code is its own chunk; usually preloaded, so this rarely shows. */}
+      <Suspense fallback={null}>
+        <App active={active} focused={focused} close={close} />
+      </Suspense>
     </ErrorBoundary>
   );
 });

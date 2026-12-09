@@ -3,13 +3,55 @@
  * with sanitizeOsState so a bad or stale payload can never break the desktop.
  */
 
-export const APP_IDS = ['enterprise', 'settings', 'store', 'drydock', 'browser', 'wallet', 'comet', 'notes', 'customs', 'static', 'nebula', 'calendar', 'halting', 'calculator'] as const;
-export type AppId = (typeof APP_IDS)[number];
+/** Server switches (sent in /api/me as `features`). An app behind one is hidden until it's on. */
+export const FEATURE_FLAGS = ['browser'] as const;
+export type FeatureFlag = (typeof FEATURE_FLAGS)[number];
+export type Features = Record<FeatureFlag, boolean>;
 
-/** Apps that come from CosmoStore: absent until installed, and removable there. Everything else is built in. */
-export const STORE_APPS = ['wallet', 'customs', 'notes', 'comet', 'static', 'nebula', 'halting', 'calculator'] as const satisfies readonly AppId[];
-export type StoreAppId = (typeof STORE_APPS)[number];
-export const isStoreApp = (id: AppId): id is StoreAppId => (STORE_APPS as readonly string[]).includes(id);
+interface CatalogEntry {
+  /** builtin: always there. store: absent until installed from CosmoStore, and removable there. */
+  source: 'builtin' | 'store';
+  /** Server switch the app needs, if any. */
+  flag?: FeatureFlag;
+}
+
+/**
+ * Every COS-9 app, in desktop order (windows' DOM order, new icons' placement).
+ * The server only needs to know what exists; everything the desktop shows
+ * (title, icon, window sizes, store listing, the component) is in the app's
+ * client manifest, `packages/client/src/<app>/manifest.tsx`.
+ */
+export const APP_CATALOG = {
+  enterprise: { source: 'builtin' },
+  settings: { source: 'builtin' },
+  store: { source: 'builtin' },
+  drydock: { source: 'builtin' },
+  browser: { source: 'builtin', flag: 'browser' },
+  wallet: { source: 'store' },
+  comet: { source: 'store' },
+  notes: { source: 'store' },
+  customs: { source: 'store' },
+  static: { source: 'store' },
+  nebula: { source: 'store' },
+  calendar: { source: 'builtin' },
+  halting: { source: 'store' },
+  calculator: { source: 'store' },
+} as const satisfies Record<string, CatalogEntry>;
+
+type Catalog = typeof APP_CATALOG;
+export type AppId = keyof Catalog;
+export type StoreAppId = { [K in AppId]: Catalog[K]['source'] extends 'store' ? K : never }[AppId];
+
+export const APP_IDS = Object.keys(APP_CATALOG) as readonly AppId[];
+/** Store apps in catalogue order (the order CosmoStore lists them). */
+export const STORE_APPS = APP_IDS.filter((id): id is StoreAppId => APP_CATALOG[id].source === 'store');
+export const isStoreApp = (id: AppId): id is StoreAppId => APP_CATALOG[id].source === 'store';
+
+/** An app is on the desktop when its flag (if any) is on and, for a store app, it's installed. */
+export function appAvailable(id: AppId, features: Features, installed: readonly StoreAppId[]): boolean {
+  const entry: CatalogEntry = APP_CATALOG[id];
+  return (!entry.flag || features[entry.flag]) && (!isStoreApp(id) || installed.includes(id));
+}
 
 export const THEMES = ['default', 'beige', 'scifi', 'amber', 'ice'] as const;
 export type ThemeId = (typeof THEMES)[number];

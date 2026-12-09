@@ -33,12 +33,13 @@ The multiplier is game minutes per real minute. At `30`, a 30-minute survey take
 | `packages/server/src/game/engine.ts` | Job resolver, daily billing, insolvency and bankruptcy, company founding |
 | `packages/server/src/commands/index.ts` | The single command layer. Every UI button and typed command goes through `executeCommand` |
 | `packages/server/src/game/snapshot.ts` | The state snapshot the portal renders (hidden values never leave the server) |
-| `packages/server/src/app.ts` | Fastify routes: auth, `GET /api/me`, `GET /api/state`, `POST /api/command`, COS-9 state (`api.ts` starts it) |
+| `packages/server/src/app.ts` | Fastify routes: auth, `GET /api/me`, `GET /api/state`, `POST /api/command` (`api.ts` starts it) |
+| `packages/server/src/modules.ts` | Every other route area (COS-9 state, CosmoBank, Customs, casino, ...), one line each, and how each feature flag is decided |
 | `packages/server/src/os.ts` | COS-9 desktop state and wallpaper endpoints |
 | `packages/shared/src/os.ts` | COS-9 state shape, defaults, sanitizer, themes, scales and wallpaper limits |
 | `packages/server/src/worker.ts` | Simulation worker: resolves due jobs for every active company each tick |
 | `packages/server/src/db/schema.ts` | Drizzle schema; migrations in `packages/server/drizzle` |
-| `packages/client/src/os` | COS-9: boot, lock screen, desktop, windows, bar, Settings, themes |
+| `packages/client/src/os` | COS-9: boot, lock screen, desktop, windows, bar, Settings, themes; `apps.ts` lists every app's manifest (`<app>/manifest.tsx`) |
 | `packages/client/src/enterprise` | The Enterprise Terminal app (the game portal) |
 
 ## How the simulation works
@@ -179,12 +180,12 @@ A built-in app that looks like a simple calendar and isn't. Days are numbered fr
 
 ## CosmoStore and store apps
 
-Built-in apps (Enterprise Terminal, Settings, CosmoStore, Calendar, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static, Lucky Nebula, Halting Bureau and Calculator) are absent until installed from CosmoStore, which is also the only place to uninstall them.
+Built-in apps (Enterprise Terminal, Settings, CosmoStore, Calendar, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`source: 'store'` in `APP_CATALOG`, `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static, Lucky Nebula, Halting Bureau and Calculator) are absent until installed from CosmoStore, which is also the only place to uninstall them.
 
-- **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`SIZE_KB` in `packages/client/src/cosmostore/installer.ts`, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
+- **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`store.sizeKb` in the app's manifest, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
 - **State.** `installed` is part of the saved desktop state. When it changes the desktop is refitted with the same rule as feature flags: a removed app gives up its icon, pin and window (its size is kept); a new one takes the first empty cell.
 - **Uninstall** asks for confirmation. Data held on the server stays: uninstalling CosmoBank keeps the account and balance.
-- **Adding a store app:** add its id to `APP_IDS` and `STORE_APPS`, its window to `APPS` (`packages/client/src/os/apps.tsx`), a size to `SIZE_KB` and a listing to `LISTING` (`cosmostore/StoreApp.tsx`).
+- **Adding an app** (store or built-in): a line in `APP_CATALOG` (`packages/shared/src/os.ts`), a manifest at `packages/client/src/<app>/manifest.tsx` (title, icon, sizes, and for a store app its listing and package size), a line in `APPS` (`packages/client/src/os/apps.ts`), and for server state a line in `MODULES` (`packages/server/src/modules.ts`). Each app's code is its own chunk, fetched in the background once the page is idle. Details: [docs/context/cos9-apps.md](docs/context/cos9-apps.md).
 
 **Comet** is a small arcade game: steer with arrows or WASD, sweep up stardust to grow your tail, catch novas (worth five) before they fade, and don't cross your own tail. Edges wrap; it speeds up as you score. Space or P pauses, and it pauses itself when the window loses focus. The best score is kept in the browser.
 

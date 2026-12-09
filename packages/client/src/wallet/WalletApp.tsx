@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CC_OPENING_DEPOSIT, WALLET_KINDS, formatCC, parseCC, type WalletEntry } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { useStore } from '../os/store';
 import { useSession } from '../os/session';
 import { adjustWallet, loadOlder, openWallet, refreshWallet, wallet } from './store';

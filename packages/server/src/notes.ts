@@ -1,10 +1,10 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
+import type { RequireUser } from './http.js';
 import { and, asc, count, eq } from 'drizzle-orm';
 import { NOTE_COLORS, NOTE_MAX_COUNT, sanitizeNotePatch, type Note, type NoteColor } from '@enterprise/shared';
 import { db } from './db/client.js';
 import { notes } from './db/schema.js';
 
-type RequireUser = (req: FastifyRequest, reply: FastifyReply) => Promise<number | null>;
 type Row = typeof notes.$inferSelect;
 
 const toNote = (r: Row): Note => ({ id: r.id, text: r.text, x: r.x, y: r.y, color: r.color as NoteColor, updatedAt: r.updatedAt.getTime() });

@@ -5,7 +5,8 @@
  * with one ref per case (or per golf tier), so each pays at most once, and
  * what's been paid is read back from those refs: no table of its own.
  */
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
+import type { RequireUser } from '../http.js';
 import { randomInt } from 'node:crypto';
 import {
   CC_UNITS, GOLF_MAX_STEPS, GOLF_RANDOM_TESTS, HALTING_COOLDOWN_S, haltingCase, ledgerRef, normalizeAnswer, parseTally, tallyRun,
@@ -14,8 +15,6 @@ import {
 import { db, type Tx } from '../db/client.js';
 import { WalletError, getAccount, post, refsWithPrefix } from '../wallet/ledger.js';
 import { CHOICE_RULES, expectedAnswer } from './answers.js';
-
-type RequireUser = (req: FastifyRequest, reply: FastifyReply) => Promise<number | null>;
 
 /** After a rejected answer the case closes to that user for a while. Per process; fine for one server. */
 const cooldowns = new Map<string, number>();

@@ -1,12 +1,11 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
+import type { RequireUser } from '../http.js';
 import { eq } from 'drizzle-orm';
 import { CUSTOMS_ITEMS, customsItem, type CustomsView } from '@enterprise/shared';
 import { db, type Tx } from '../db/client.js';
 import { ownedItems } from '../db/schema.js';
 import { WalletError, post } from '../wallet/ledger.js';
 import { quote } from './pricing.js';
-
-type RequireUser = (req: FastifyRequest, reply: FastifyReply) => Promise<number | null>;
 
 export async function ownedIds(tx: Tx | typeof db, userId: number): Promise<string[]> {
   const rows = await tx.select({ id: ownedItems.itemId }).from(ownedItems).where(eq(ownedItems.userId, userId));

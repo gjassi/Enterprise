@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import './comet.css';
 
 /*

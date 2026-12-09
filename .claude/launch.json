@@ -2,6 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     { "name": "enterprise", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev"], "port": 5173 },
-    { "name": "api", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:api", "-w", "@enterprise/server"], "port": 4100 }
+    { "name": "api", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev:api", "-w", "@enterprise/server"], "port": 4100 },
+    { "name": "web-only", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "-w", "@enterprise/client", "--", "--port", "5174", "--strictPort", "--bypass-lock"], "port": 5174 }
   ]
 }

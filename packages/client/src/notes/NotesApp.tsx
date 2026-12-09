@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { NOTE_MAX_COUNT } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { useStore } from '../os/store';
 import { nextNoteSpot } from './NotesLayer';
 import { createNote, deleteNote, loadNotes, notes } from './store';

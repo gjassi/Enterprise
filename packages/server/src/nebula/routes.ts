@@ -3,15 +3,14 @@
  * odds from shared/nebula.ts at the edge in SLOTS_HOUSE_EDGE) and settles it
  * as one net line through the CosmoCoin ledger, in the same transaction.
  */
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
+import type { RequireUser } from '../http.js';
 import { randomInt } from 'node:crypto';
 import {
   CC_UNITS, NEBULA_CHIPS, NEBULA_SYMBOL_NAMES, clampEdge, formatCC, nebulaLines, nebulaOutcome, type NebulaInfo, type NebulaSpin,
 } from '@enterprise/shared';
 import { db } from '../db/client.js';
 import { WalletError, getAccount, post } from '../wallet/ledger.js';
-
-type RequireUser = (req: FastifyRequest, reply: FastifyReply) => Promise<number | null>;
 
 /** Read live so tests (and a restart) can change it. Bad values mean fair. */
 export const houseEdge = () => clampEdge(Number(process.env.SLOTS_HOUSE_EDGE ?? 0));

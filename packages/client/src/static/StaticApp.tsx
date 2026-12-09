@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import './static.css';
 
 /*

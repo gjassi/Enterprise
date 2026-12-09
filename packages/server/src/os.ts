@@ -1,11 +1,10 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
+import type { RequireUser } from './http.js';
 import { eq } from 'drizzle-orm';
 import { OS_STATE_MAX_BYTES, WALLPAPER_MAX_BYTES, WALLPAPER_TYPES, enforceOwnership, sanitizeOsState, sniffImageType, type OsState } from '@enterprise/shared';
 import { ownedIds } from './customs/routes.js';
 import { db } from './db/client.js';
 import { osState, osWallpapers } from './db/schema.js';
-
-type RequireUser = (req: FastifyRequest, reply: FastifyReply) => Promise<number | null>;
 
 /** Load a user's desktop state, reconciled with what is actually stored. */
 export async function loadOsState(userId: number): Promise<OsState> {

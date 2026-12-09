@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent as RKeyboardEvent } from 'react';
 import { BROWSER_HOME, MOD, toUrl, type ClientMsg, type MouseButton, type Phase, type ServerMsg } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { countRender } from '../os/store';
 
 type PageState = Extract<ServerMsg, { t: 'page' }>;

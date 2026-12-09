@@ -2,7 +2,7 @@ import { useEffect, useReducer, useRef, useState, type KeyboardEvent } from 'rea
 import {
   CALC_TAPE_MAX, calcFormat, calcInitial, calcPretty, calcPreview, calcReduce, type CalcAction, type CalcTapeEntry,
 } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import './calculator.css';
 
 /*

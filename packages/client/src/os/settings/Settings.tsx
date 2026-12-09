@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { AppProps } from '../apps';
+import type { AppProps } from '../appDef';
 import { ui, useStore, type SettingsSection } from '../store';
 import { Appearance } from './Appearance';
 import { System } from './System';

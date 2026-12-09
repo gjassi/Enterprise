@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CUSTOMS_ITEMS, formatCC, type CustomsItem } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { os, useStore } from '../os/store';
 import { wallet, refreshWallet } from '../wallet/store';
 import { buy, customs, refreshCustoms } from './store';

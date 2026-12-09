@@ -1,24 +1,13 @@
 /**
  * CosmoStore downloads. Each install is simulated: a download whose speed
  * wobbles around a nominal line rate, sized by the app's (never shown) package
- * size, then a short install step. Downloads live here, not in a window, so
- * they keep going when CosmoStore is closed. Only when one finishes does the
+ * size (`store.sizeKb` in its manifest), then a short install step. Downloads
+ * live here, not in a window, so they keep going when CosmoStore is closed. Only when one finishes does the
  * app join the user's installed list (and the desktop).
  */
 import type { StoreAppId } from '@enterprise/shared';
 import { createStore, os, setInstalled } from '../os/store';
-
-/** Package sizes in KB. Made up; they only set how long a download takes. */
-const SIZE_KB: Record<StoreAppId, number> = {
-  wallet: 5_800,
-  comet: 2_300,
-  customs: 4_100,
-  notes: 1_200,
-  static: 1_700,
-  nebula: 6_900,
-  halting: 2_900,
-  calculator: 800,
-};
+import { APPS } from '../os/apps';
 
 const LINE_KBPS = 950; // nominal download speed
 const TICK_MS = 120;
@@ -45,7 +34,7 @@ function stop(id: StoreAppId) {
 
 export function install(id: StoreAppId) {
   if (timers.has(id) || os.get().installed.includes(id)) return;
-  const total = SIZE_KB[id];
+  const total = APPS[id].store.sizeKb;
   let got = 0;
   let speed = LINE_KBPS * 0.4; // ramps up like a real connection
   setJob(id, { phase: 'downloading', progress: 0 });

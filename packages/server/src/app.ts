@@ -8,15 +8,7 @@ import { eq } from 'drizzle-orm';
 import { getScale } from './game/time.js';
 import { devToolsEnabled } from './game/dev.js';
 import { users } from './db/schema.js';
-import { registerOsRoutes } from './os.js';
-import { registerWalletRoutes } from './wallet/routes.js';
-import { registerNotesRoutes } from './notes.js';
-import { registerCustomsRoutes } from './customs/routes.js';
-import { registerNebulaRoutes } from './nebula/routes.js';
-import { registerBlackjackRoutes } from './nebula/blackjack.js';
-import { registerHaltingRoutes } from './halting/routes.js';
-import { browserEnabled } from './browser/host.js';
-import { registerBrowserRoutes } from './browser/routes.js';
+import { features, registerModules } from './modules.js';
 
 export async function buildApp(opts: { logger?: boolean } = {}) {
 const app = Fastify({ logger: opts.logger === false ? false : { level: 'info' }, disableRequestLogging: true });
@@ -99,19 +91,12 @@ app.get('/api/me', async (req, reply) => {
       timeScale: getScale(),
       serverNow: now.getTime(),
       devTools: devToolsEnabled(),
-      features: { browser: browserEnabled() },
+      features: features(),
     };
   });
 });
 
-registerOsRoutes(app, requireUser);
-registerWalletRoutes(app, requireUser);
-registerNotesRoutes(app, requireUser);
-registerCustomsRoutes(app, requireUser);
-registerNebulaRoutes(app, requireUser);
-registerBlackjackRoutes(app, requireUser);
-registerHaltingRoutes(app, requireUser);
-if (browserEnabled()) await registerBrowserRoutes(app);
+await registerModules(app, requireUser);
 return app;
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ComponentType } from 'react';
 import { formatCC, type BjView, type NebulaInfo } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { SlotsGame } from './SlotsGame';
 import { BlackjackGame } from './blackjack/BlackjackGame';
 import { SymbolIcon } from './symbols';

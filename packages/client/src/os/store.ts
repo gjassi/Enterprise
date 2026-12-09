@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import {
-  APP_IDS, DEFAULT_OS_STATE, isStoreApp, reconcileApps, sanitizeOsState,
-  type AppId, type OsState, type Rect, type StoreAppId, type WindowState,
+  APP_IDS, DEFAULT_OS_STATE, FEATURE_FLAGS, appAvailable, isStoreApp, reconcileApps, sanitizeOsState,
+  type AppId, type Features, type OsState, type Rect, type StoreAppId, type WindowState,
 } from '@enterprise/shared';
 
 /* ---------- Minimal external store ---------- */
@@ -52,19 +52,15 @@ export interface MenuItem { label: string; action: () => void; disabled?: boolea
 export const ui = createStore<Ui>({ menu: null, settingsSection: 'appearance', selectedIcon: null });
 export const selectIcon = (id: AppId | null) => { if (ui.get().selectedIcon !== id) ui.set((u) => ({ ...u, selectedIcon: id })); };
 
-/** Server feature flags (from /api/me). Apps behind a flag stay hidden until it's on. */
-export interface Features { browser: boolean }
-export const features = createStore<Features>({ browser: false });
+/** Server feature flags (from /api/me). Apps behind a flag (APP_CATALOG) stay hidden until it's on. */
+export const features = createStore<Features>(Object.fromEntries(FEATURE_FLAGS.map((f) => [f, false])) as Features);
 
-/** An app is on the desktop when its flag (if any) is on and, for a store app, it's installed. */
-const appAvailable = (f: Features, installed: readonly StoreAppId[], id: AppId) =>
-  (id !== 'browser' || f.browser) && (!isStoreApp(id) || installed.includes(id));
-export const isAvailable = (id: AppId) => appAvailable(features.get(), os.get().installed, id);
+export const isAvailable = (id: AppId) => appAvailable(id, features.get(), os.get().installed);
 /** Reactive availability check for components. */
 export function useAvailable(): (id: AppId) => boolean {
   const f = useStore(features, (x) => x);
   const installed = useStore(os, (s) => s.installed);
-  return (id) => appAvailable(f, installed, id);
+  return (id) => appAvailable(id, f, installed);
 }
 
 /**
@@ -73,7 +69,7 @@ export function useAvailable(): (id: AppId) => boolean {
  * new ones take the next free cell.
  */
 export function reconcileDesktop() {
-  os.set((s) => reconcileApps(s, APP_IDS.filter((id) => appAvailable(features.get(), s.installed, id)), iconGrid().rows));
+  os.set((s) => reconcileApps(s, APP_IDS.filter((id) => appAvailable(id, features.get(), s.installed)), iconGrid().rows));
 }
 
 /** Add or remove a store app, then refit the desktop. Only CosmoStore calls these. */

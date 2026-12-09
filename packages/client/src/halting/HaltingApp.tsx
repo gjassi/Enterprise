@@ -3,7 +3,7 @@ import {
   CC_UNITS, HALTING_CASES, TALLY_REGS, formatCC, parseTally, tallyRun, GOLF_MAX_STEPS,
   type FilingResult, type GolfCase, type HaltingCase, type HaltingKind, type HaltingStatus,
 } from '@enterprise/shared';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { call } from '../nebula/api';
 import { refreshWallet } from '../wallet/store';
 import { Sandbox } from './Sandbox';

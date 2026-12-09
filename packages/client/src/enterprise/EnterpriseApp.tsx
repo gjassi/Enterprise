@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import type { AppProps } from '../os/apps';
+import type { AppProps } from '../os/appDef';
 import { countRender, onAppClose, promptFocus } from '../os/store';
 import { useSession } from '../os/session';
 import { Portal } from './Portal';

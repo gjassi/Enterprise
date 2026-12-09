@@ -9,7 +9,8 @@
  * round pays back in one line. Each request runs in one transaction with the
  * account and table rows locked.
  */
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { RequireUser } from '../http.js';
 import { randomInt } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import {
@@ -20,8 +21,6 @@ import {
 import { db, type Tx } from '../db/client.js';
 import { blackjackTables } from '../db/schema.js';
 import { WalletError, getAccount, post } from '../wallet/ledger.js';
-
-type RequireUser = (req: FastifyRequest, reply: FastifyReply) => Promise<number | null>;
 
 const secureInt: RandInt = (n) => randomInt(0, n);
 const ACTIONS: readonly BjAction[] = ['hit', 'stand', 'double', 'split'];

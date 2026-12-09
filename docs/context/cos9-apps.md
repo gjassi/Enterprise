@@ -4,17 +4,20 @@ COS-9 is one React app. The desktop is the root, and each app is a component in 
 
 ## Files a new app touches
 
+Everything about an app is in one manifest; the rest is one line in each of two lists.
+
 | Step | File | What |
 |---|---|---|
-| 1 | `packages/shared/src/os.ts` | Add the id to `APP_IDS`. For a store app, also add it to `STORE_APPS`. |
-| 2 | `packages/client/src/<app>/` | `<App>App.tsx` (takes `AppProps`) and `<app>.css`. Keep app code in its own folder. |
-| 3 | `packages/client/src/os/apps.tsx` | Import the component, draw a 24 × 24 stroke icon (`currentColor`), add an `APPS` entry: `title`, `label` (`\n` for two lines), `defaultSize`, `minSize`. |
-| 4 (store apps) | `packages/client/src/cosmostore/StoreApp.tsx` | `LISTING` entry: publisher (a fictional in-world company), summary, `uninstallNote`. |
-| 5 (store apps) | `packages/client/src/cosmostore/installer.ts` | `SIZE_KB`: only sets how long the fake download takes. |
-| 6 (server) | `packages/server/src/<app>/routes.ts` | `register<App>Routes(app, requireUser)`, called from `packages/server/src/app.ts`. |
-| 7 | `README.md` and `docs/` | A README section for how it works, and a design doc in `docs/features/`. |
+| 1 | `packages/shared/src/os.ts` | One line in `APP_CATALOG`: `{ source: 'builtin' \| 'store', flag? }`. Its position is the app's desktop order (and CosmoStore's listing order). `APP_IDS`, `STORE_APPS` and the `AppId` / `StoreAppId` types are derived from it. |
+| 2 | `packages/client/src/<app>/` | `<App>App.tsx` (takes `AppProps` from `os/appDef`) and `<app>.css`. Keep app code in its own folder. |
+| 3 | `packages/client/src/<app>/manifest.tsx` | `defineApp({ ... })`: `title`, `label` (`\n` for two lines), a 24 × 24 stroke `Icon` (`currentColor`), `defaultSize`, `minSize`, `load: () => import('./<App>App').then((m) => m.<App>App)`, and for a store app `store: { publisher, summary, uninstallNote?, sizeKb }` (publisher is a fictional in-world company; `sizeKb` only sets how long the fake download takes). |
+| 4 | `packages/client/src/os/apps.ts` | Import the manifest and add it to `APPS`. |
+| 5 (server) | `packages/server/src/<app>/routes.ts` | `register<App>Routes(app, requireUser)` (type `RequireUser` from `server/src/http.ts`), added to `MODULES` in `packages/server/src/modules.ts`. |
+| 6 | `README.md` and `docs/` | A README section for how it works, and a design doc in `docs/features/`. |
 
-TypeScript enforces steps 3–5: `APPS`, `LISTING` and `SIZE_KB` are `Record`s over the id unions, so a missing entry fails `npm run typecheck`.
+TypeScript enforces steps 1, 3 and 4: `APPS` is typed over every `AppId`, a store app's manifest must have `store` and a built-in's must not, and the manifest's `id` must match its key. A missing or mismatched entry fails `npm run typecheck`.
+
+**Loading.** Manifests are small and load with the page; each app's component is its own chunk, fetched in the background once the page is idle (during the boot sequence) and rendered under `<Suspense>` in its window. So keep heavy imports in the component, not the manifest, and don't import an app's component from outside its folder (that pulls it back into the main bundle).
 
 ## AppProps
 
@@ -26,7 +29,7 @@ TypeScript enforces steps 3–5: `APPS`, `LISTING` and `SIZE_KB` are `Record`s o
 
 ## Availability
 
-`appAvailable` in `client/src/os/store.ts` decides what shows: store apps once installed, and the browser behind a server feature flag (`/api/me` → `features`). A dev-only app gets a flag the same way: add it to `Features`, then extend `appAvailable`. Desktop cells, pins and windows are reconciled automatically when availability changes.
+`appAvailable` in `shared/src/os.ts` decides what shows: store apps once installed, and an app with a `flag` only while the server has that flag on (`/api/me` → `features`). To put an app behind a new switch: add the name to `FEATURE_FLAGS` (shared), say how the server decides it in `FLAGS` in `server/src/modules.ts`, and give the app (and its server module, if any) `flag: '<name>'`. A flagged server module isn't registered at all while the flag is off. Desktop cells, pins and windows are reconciled automatically when availability changes.
 
 ## Talking to the server
 

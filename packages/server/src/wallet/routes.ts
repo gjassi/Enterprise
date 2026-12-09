@@ -1,9 +1,8 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { RequireUser } from '../http.js';
 import { db } from '../db/client.js';
 import { devToolsEnabled } from '../game/dev.js';
 import { WalletError, openAccount, post, walletView } from './ledger.js';
-
-type RequireUser = (req: FastifyRequest, reply: FastifyReply) => Promise<number | null>;
 
 export function registerWalletRoutes(app: FastifyInstance, requireUser: RequireUser) {
   const refuse = (reply: FastifyReply, e: unknown) => {
