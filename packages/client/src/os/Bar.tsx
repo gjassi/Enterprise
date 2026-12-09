@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, type PointerEvent as RPointerEvent }
 import { flushSync } from 'react-dom';
 import { APP_IDS, type AppId } from '@enterprise/shared';
 import { APPS } from './apps';
+import { AppSearch } from './AppSearch';
 import { useDocumentVisible } from './fullscreen';
 import {
   closeApp, countRender, gameClock, isAvailable, openApp, openMenu, os, pinApp, setPinned, toggleFromBar, topVisible, unpinApp, useAvailable, useStore,
@@ -97,7 +98,10 @@ export const Bar = memo(function Bar() {
 
   return (
     <div className="cos-bar" onContextMenu={(e) => e.preventDefault()}>
-      <span className="cos-bar-brand">COS-9</span>
+      <div className="cos-bar-left">
+        <span className="cos-bar-brand">COS-9</span>
+        <AppSearch />
+      </div>
       <div className="cos-bar-apps" ref={listRef}>
         {pinned.map((id) => item(id, true))}
         {openUnpinned.length > 0 && pinned.length > 0 && <span className="cos-bar-sep" />}

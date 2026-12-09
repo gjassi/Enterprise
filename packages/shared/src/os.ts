@@ -69,6 +69,8 @@ export interface OsState {
   zOrder: AppId[];
   /** Store apps the user has installed, in install order. */
   installed: StoreAppId[];
+  /** Apps the user took off the desktop: they keep no icon until added back. */
+  offDesk: AppId[];
 }
 
 export const DEFAULT_OS_STATE: OsState = {
@@ -82,6 +84,7 @@ export const DEFAULT_OS_STATE: OsState = {
   windows: { enterprise: { rect: null, open: true, minimized: false, maximized: false } },
   zOrder: ['enterprise'],
   installed: [],
+  offDesk: [],
 };
 
 /** Max serialized size accepted by the server. */
@@ -153,23 +156,28 @@ export function sanitizeOsState(input: unknown): OsState {
   const installed = Array.isArray(input.installed)
     ? [...new Set(input.installed.filter((v): v is StoreAppId => isApp(v) && isStoreApp(v)))] : [];
 
-  return { version: 1, theme, uiScale, wallpaper, wallpaperAt, icons, pinned, windows, zOrder, installed };
+  const offDesk = uniqApps(input.offDesk);
+  for (const id of offDesk) delete icons[id];
+
+  return { version: 1, theme, uiScale, wallpaper, wallpaperAt, icons, pinned, windows, zOrder, installed, offDesk };
 }
 
 /**
  * Fit the desktop to the apps this server offers. An app that's switched off
  * gives up its desktop cell and bar pin, and its window closes (its size is
  * kept). An available app without a cell (new, or back after being switched
- * off) takes the first empty one, filling columns top to bottom.
+ * off) takes the first empty one, filling columns top to bottom. An app the
+ * user took off the desktop (offDesk) gets no cell.
  */
 export function reconcileApps(s: OsState, available: readonly AppId[], rowsPerColumn: number): OsState {
   const on = new Set(available);
+  const onDesk = (id: AppId) => on.has(id) && !s.offDesk.includes(id);
   const rows = Math.max(1, Math.floor(rowsPerColumn));
   const icons: OsState['icons'] = {};
-  for (const id of APP_IDS) if (on.has(id) && s.icons[id]) icons[id] = s.icons[id];
+  for (const id of APP_IDS) if (onDesk(id) && s.icons[id]) icons[id] = s.icons[id];
   const taken = new Set(Object.values(icons).map((p) => `${p!.col},${p!.row}`));
   for (const id of APP_IDS) {
-    if (!on.has(id) || icons[id]) continue;
+    if (!onDesk(id) || icons[id]) continue;
     for (let i = 0; ; i++) {
       const pos = { col: Math.floor(i / rows), row: i % rows };
       if (taken.has(`${pos.col},${pos.row}`)) continue;

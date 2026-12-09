@@ -83,6 +83,14 @@ test('an uninstalled store app leaves the desktop like a switched-off one', () =
   assert.deepEqual(s.icons.store, { col: 0, row: 2 }, 'store takes a free cell');
 });
 
+test('an app taken off the desktop keeps no icon until added back', () => {
+  const s = sanitizeOsState({ icons: { enterprise: { col: 0, row: 0 }, settings: { col: 0, row: 1 } }, offDesk: ['settings', 'nope'] });
+  assert.deepEqual(s.offDesk, ['settings']);
+  assert.equal(s.icons.settings, undefined);
+  assert.equal(reconcileApps(s, ['enterprise', 'settings'], 6).icons.settings, undefined, 'not re-placed');
+  assert.deepEqual(reconcileApps({ ...s, offDesk: [] }, ['enterprise', 'settings'], 6).icons.settings, { col: 0, row: 1 }, 'back in the first free cell');
+});
+
 test('paid themes and wallpapers fall back unless owned', async () => {
   const { enforceOwnership } = await import('./customs.js');
   const s = sanitizeOsState({ theme: 'ice', wallpaper: 'scanlines' });

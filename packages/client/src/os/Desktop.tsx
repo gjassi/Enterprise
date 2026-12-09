@@ -3,13 +3,14 @@ import { APP_IDS, type AppId, type IconPos } from '@enterprise/shared';
 import { APPS } from './apps';
 import { NotesLayer } from '../notes/NotesLayer';
 import { createNote } from '../notes/store';
+import { openAppMenu } from './appMenu';
 import { Bar } from './Bar';
 import { ContextMenu } from './ContextMenu';
 import { ErrorBoundary } from './ErrorBoundary';
 import { enterFullscreen, exitFullscreen, isFullscreen, useDocumentVisible } from './fullscreen';
 import {
-  closeApp, closeMenu, countRender, fitRect, focusApp, moveIcon, openApp, openMenu, os, pinApp,
-  isAvailable, promptFocus, selectIcon, useAvailable, ICON_CELL_REM, ICON_PAD_REM, iconGrid, topVisible, ui, unpinApp, useStore,
+  closeApp, closeMenu, countRender, fitRect, focusApp, moveIcon, openApp, openMenu, os,
+  isAvailable, promptFocus, selectIcon, useAvailable, ICON_PAD_REM, iconGrid, topVisible, ui, useStore,
 } from './store';
 import { WindowFrame } from './WindowFrame';
 
@@ -148,21 +149,20 @@ const AppBody = memo(function AppBody({ id, active, focused }: { id: AppId; acti
 
 function DesktopIcons() {
   const icons = useStore(os, (s) => s.icons);
-  const pinned = useStore(os, (s) => s.pinned);
   const selected = useStore(ui, (u) => u.selectedIcon);
   const available = useAvailable();
   return (
     <>
       {APP_IDS.filter((id) => available(id) && icons[id]).map((id) => (
-        <DesktopIcon key={id} id={id} pos={icons[id]!} selected={selected === id} pinned={pinned.includes(id)} onSelect={selectIcon} />
+        <DesktopIcon key={id} id={id} pos={icons[id]!} selected={selected === id} onSelect={selectIcon} />
       ))}
     </>
   );
 }
 
 
-const DesktopIcon = memo(function DesktopIcon({ id, pos, selected, pinned, onSelect }: {
-  id: AppId; pos: IconPos; selected: boolean; pinned: boolean; onSelect: (id: AppId) => void;
+const DesktopIcon = memo(function DesktopIcon({ id, pos, selected, onSelect }: {
+  id: AppId; pos: IconPos; selected: boolean; onSelect: (id: AppId) => void;
 }) {
   const ref = useRef<HTMLButtonElement>(null);
   const app = APPS[id];
@@ -220,10 +220,7 @@ const DesktopIcon = memo(function DesktopIcon({ id, pos, selected, pinned, onSel
         e.preventDefault();
         e.stopPropagation();
         onSelect(id);
-        openMenu(e.clientX, e.clientY, [
-          { label: 'Open', action: () => openApp(id) },
-          pinned ? { label: 'Unpin', action: () => unpinApp(id) } : { label: 'Pin', action: () => pinApp(id) },
-        ]);
+        openAppMenu(id, e.clientX, e.clientY);
       }}
       aria-label={app.title}
     >

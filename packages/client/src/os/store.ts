@@ -81,7 +81,20 @@ export function setInstalled(id: StoreAppId, on: boolean) {
   os.set((s) => {
     const has = s.installed.includes(id);
     if (has === on) return s;
-    return { ...s, installed: on ? [...s.installed, id] : s.installed.filter((x) => x !== id) };
+    // A fresh install lands on the desktop even if it was taken off before.
+    return on
+      ? { ...s, installed: [...s.installed, id], offDesk: s.offDesk.filter((x) => x !== id) }
+      : { ...s, installed: s.installed.filter((x) => x !== id) };
+  });
+  reconcileDesktop();
+}
+
+/** Put an app's icon on the desktop (first free cell) or take it off. */
+export function setOnDesk(id: AppId, on: boolean) {
+  os.set((s) => {
+    const off = s.offDesk.includes(id);
+    if (off !== on) return s;
+    return { ...s, offDesk: on ? s.offDesk.filter((x) => x !== id) : [...s.offDesk, id] };
   });
   reconcileDesktop();
 }
