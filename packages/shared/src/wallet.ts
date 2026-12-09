@@ -25,6 +25,7 @@ export const WALLET_KINDS = {
   purchase: 'Purchase',
   slots: 'Lucky Nebula',
   blackjack: 'Nebula Blackjack',
+  bounty: 'Halting Bureau bounty',
 } as const;
 export type WalletKind = keyof typeof WALLET_KINDS;
 

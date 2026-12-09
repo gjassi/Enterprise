@@ -14,3 +14,5 @@ export * from './nebula.js';
 export * from './blackjack.js';
 export * from './ships.js';
 export * from './calendar.js';
+export * from './tally.js';
+export * from './halting.js';

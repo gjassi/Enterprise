@@ -179,7 +179,7 @@ A built-in app that looks like a simple calendar and isn't. Days are numbered fr
 
 ## CosmoStore and store apps
 
-Built-in apps (Enterprise Terminal, Settings, CosmoStore, Calendar, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static and Lucky Nebula) are absent until installed from CosmoStore, which is also the only place to uninstall them.
+Built-in apps (Enterprise Terminal, Settings, CosmoStore, Calendar, Drydock, and the Navigator when its flag is on) are always there. **Store apps** (`STORE_APPS` in `packages/shared/src/os.ts`: CosmoBank, Customs, Sticky Notes, Comet, Static, Lucky Nebula and Halting Bureau) are absent until installed from CosmoStore, which is also the only place to uninstall them.
 
 - **Install.** **Get** starts a simulated download: speed wobbles around a nominal line rate with the odd stall, sized by a made-up package size per app (`SIZE_KB` in `packages/client/src/cosmostore/installer.ts`, never shown), then a short install step. A download can be cancelled; installing can't. Downloads keep going with the store window closed, and are dropped on logout or reboot.
 - **State.** `installed` is part of the saved desktop state. When it changes the desktop is refitted with the same rule as feature flags: a removed app gives up its icon, pin and window (its size is kept); a new one takes the first empty cell.
@@ -237,6 +237,14 @@ One player against the dealer from a 6-deck shoe. Rules live in `packages/shared
 - `GET /api/nebula/blackjack` returns the view (round, balance, chips, cards left).
 - `POST /api/nebula/blackjack/deal { chip, stack }` (stack 1 or 2) and `POST /api/nebula/blackjack/action { action, step }` (`hit`, `stand`, `double`, `split`) return the new view plus the events to act out (cards, peek, reveal, split, double, shuffle). `step` must match the round's, so a repeated click gets a 409 with the current view instead of acting twice; so does dealing while a hand is in play.
 - **Money.** The bet, each split and each double are debited the moment they're made, with the account row locked (a bet the balance can't cover is refused, so the balance never goes negative); a settled round pays back in one line. Ledger kind `blackjack`, memos like "bet 10", "split 10", "double 10", "paid CC 40.00 (win, win)".
+
+## Halting Bureau (TALLY-6 bounties)
+
+A store app: the Department of Decidable Affairs pays CosmoCoin bounties for reasoning about programs for **TALLY-6**, a six-instruction counter machine (`INC`, `DEC`, `JZ`, `JMP`, `OUT`, `HLT`; registers A–D). A docket on the left lists the cases; the open case sits above a sandbox where you edit, step, play or run programs and watch the registers and output tape.
+
+- **Trace** cases ask what a program files for an input far too big to run; run small inputs and find the pattern. **Halt** cases ask about running time or whether it stops (the Collatz one pays only for admitting nobody knows). **Golf** cases ask for the shortest program meeting a spec; each length tier pays once.
+- The machine is `packages/shared/src/tally.ts`, the cases `packages/shared/src/halting.ts`. Answers live only on the server (`packages/server/src/halting/answers.ts`). `POST /api/halting/file { id, answer | source }` checks a filing; golf programs are run on the shown tests plus hidden random ones. Bounties post through the ledger (kind `bounty`) with refs `halt:<case>` / `golf:<case>:<tier>`, so each pays once, and `GET /api/halting` reads the paid ones back from those refs. A wrong answer closes the case for 20 s. Filing needs a CosmoBank account.
+- Design, balance and how to add cases: [docs/features/halting-bureau.md](docs/features/halting-bureau.md). All design docs: [docs/](docs/README.md).
 
 ## CosmoBank (personal CosmoCoin account)
 

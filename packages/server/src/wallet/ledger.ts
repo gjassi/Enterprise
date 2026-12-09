@@ -7,7 +7,7 @@
  * applied at most once per user, so retries and double clicks are safe.
  */
 import { randomInt } from 'node:crypto';
-import { and, desc, eq, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, like, lt, sql } from 'drizzle-orm';
 import {
   CC_MAX_POSTING, CC_OPENING_DEPOSIT, WALLET_KINDS, formatCC,
   type WalletAccount, type WalletEntry, type WalletKind, type WalletView,
@@ -107,4 +107,15 @@ export async function entriesTotal(tx: Tx, userId: number): Promise<number> {
   const [r] = await tx.select({ total: sql<string>`coalesce(sum(${walletEntries.amount}), 0)` }).from(walletEntries)
     .where(eq(walletEntries.userId, userId));
   return Number(r!.total);
+}
+
+/**
+ * Refs of the user's entries that start with prefix (e.g. "halt:"), for
+ * features that settle once per ref and read back what they've paid.
+ */
+export async function refsWithPrefix(tx: Tx, userId: number, prefix: string): Promise<string[]> {
+  const pattern = `${prefix.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const rows = await tx.select({ ref: walletEntries.ref }).from(walletEntries)
+    .where(and(eq(walletEntries.userId, userId), like(walletEntries.ref, pattern)));
+  return rows.flatMap((r) => (r.ref ? [r.ref] : []));
 }

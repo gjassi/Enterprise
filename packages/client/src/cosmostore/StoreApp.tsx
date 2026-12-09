@@ -31,6 +31,11 @@ const LISTING: Record<StoreAppId, { publisher: string; summary: string; uninstal
     summary: 'A small casino played with CosmoCoin: a three-reel slot machine paying up to 100\u00d7 your bet, and blackjack against the dealer. Needs a CosmoBank account.',
     uninstallNote: 'Wins and losses already settled stay in your CosmoBank statement.',
   },
+  halting: {
+    publisher: 'Department of Decidable Affairs',
+    summary: 'Bounties for reasoning about tiny programs: say what they file, how long they run, whether they stop at all, or write the shortest one that works. Comes with a TALLY-6 sandbox. Pays in CosmoCoin.',
+    uninstallNote: 'Bounties already paid stay in your CosmoBank statement; drafts stay on this browser.',
+  },
   comet: {
     publisher: 'Halfbit Arcade',
     summary: 'Steer a comet through the dark, sweep up stardust and grow your tail. Don’t cross it.',

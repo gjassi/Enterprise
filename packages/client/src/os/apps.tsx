@@ -13,6 +13,7 @@ import { NebulaApp } from '../nebula/NebulaApp';
 import { StaticApp } from '../static/StaticApp';
 import { DrydockApp } from '../drydock/DrydockApp';
 import { CalendarApp } from '../calendar/CalendarApp';
+import { HaltingApp } from '../halting/HaltingApp';
 
 /** What every app receives from its window. */
 export interface AppProps {
@@ -121,6 +122,14 @@ const StaticIcon = () => (
   </svg>
 );
 
+const HaltingIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square">
+    <rect x="3.5" y="3.5" width="17" height="17" />
+    <path d="M7.5 8.5h3M7.5 12h6M7.5 15.5h2" />
+    <path d="M15.5 14.5l2.5 2.5M18 14.5l-2.5 2.5" strokeWidth="1.6" />
+  </svg>
+);
+
 export const APPS: Record<AppId, AppDef> = {
   enterprise: {
     id: 'enterprise',
@@ -220,6 +229,15 @@ export const APPS: Record<AppId, AppDef> = {
     component: CalendarApp,
     defaultSize: { w: 1100, h: 700 },
     minSize: { w: 640, h: 420 },
+  },
+  halting: {
+    id: 'halting',
+    title: 'Halting Bureau',
+    label: 'Halting\nBureau',
+    Icon: HaltingIcon,
+    component: HaltingApp,
+    defaultSize: { w: 1080, h: 740 },
+    minSize: { w: 620, h: 460 },
   },
   wallet: {
     id: 'wallet',
